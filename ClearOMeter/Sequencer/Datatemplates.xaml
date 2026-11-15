@@ -1,0 +1,896 @@
+<ResourceDictionary
+    x:Class="NINA.Plugin.ClearOMeter.Sequencer.Datatemplates"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="clr-namespace:NINA.Plugin.ClearOMeter.Sequencer"
+    xmlns:mini="clr-namespace:NINA.View.Sequencer.MiniSequencer;assembly=NINA.Sequencer"
+    xmlns:ninactrl="clr-namespace:NINA.CustomControlLibrary;assembly=NINA.CustomControlLibrary"
+    xmlns:ns="clr-namespace:NINA.Core.Locale;assembly=NINA.Core"
+    xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf"
+    xmlns:rules="clr-namespace:NINA.Core.Utility.ValidationRules;assembly=NINA.Core"
+    xmlns:view="clr-namespace:NINA.View.Sequencer;assembly=NINA.Sequencer">
+
+    <local:WideEnoughConverter x:Key="ClearOMeter_WideEnough" />
+
+    <TextBlock
+        x:Key="ClearOMeter_SkyStateProgress"
+        x:Shared="false"
+        VerticalAlignment="Center"
+        FontWeight="Bold"
+        Foreground="{StaticResource ButtonForegroundBrush}"
+        Text="{Binding LiveText}"
+        ToolTip="{Binding StatusText}" />
+
+    <DataTemplate DataType="{x:Type local:WaitForClearForecast}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowCharts}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" MinWidth="110" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <WrapPanel
+                                Margin="16,0,0,0"
+                                VerticalAlignment="Center"
+                                Orientation="Horizontal">
+                                <StackPanel
+                                    Margin="0,2,10,2"
+                                    Orientation="Horizontal"
+                                    ToolTip="How many consecutive clear hours the forecast must contain before this instruction lets the sequence continue">
+                                    <TextBlock VerticalAlignment="Center" Text="At least" />
+                                    <ninactrl:UnitTextBox
+                                        MinWidth="40"
+                                        Margin="5,0,0,0"
+                                        VerticalAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        TextAlignment="Right"
+                                        Unit="h">
+                                        <ninactrl:UnitTextBox.Text>
+                                            <Binding Mode="TwoWay" Path="ClearHours">
+                                                <Binding.ValidationRules>
+                                                    <rules:GreaterThanZeroRule />
+                                                </Binding.ValidationRules>
+                                            </Binding>
+                                        </ninactrl:UnitTextBox.Text>
+                                    </ninactrl:UnitTextBox>
+                                    <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Text="clear" />
+                                </StackPanel>
+
+                                <StackPanel
+                                    Margin="0,2,10,2"
+                                    Orientation="Horizontal"
+                                    ToolTip="How far ahead to look for those clear hours. For the night searches the rest of tonight, or the whole of the coming night in daylight.">
+                                    <TextBlock VerticalAlignment="Center" Text="within" />
+                                    <ComboBox
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DisplayMemberPath="Label"
+                                        ItemsSource="{Binding WindowOptions}"
+                                        SelectedValue="{Binding WindowHours}"
+                                        SelectedValuePath="Hours" />
+                                </StackPanel>
+
+                                <StackPanel
+                                    Margin="0,2,10,2"
+                                    Orientation="Horizontal"
+                                    ToolTip="Clear (immediate): continue as soon as the required clear hours appear anywhere in the window. Clear time: hold until those hours actually begin, shifted by the offset.">
+                                    <TextBlock VerticalAlignment="Center" Text="until" />
+                                    <ComboBox
+                                        Margin="8,0,0,0"
+                                        VerticalAlignment="Center"
+                                        DisplayMemberPath="Label"
+                                        ItemsSource="{Binding UntilOptions}"
+                                        SelectedValue="{Binding Until}"
+                                        SelectedValuePath="Value" />
+                                </StackPanel>
+
+                                <StackPanel
+                                    Margin="0,2,0,2"
+                                    Orientation="Horizontal"
+                                    ToolTip="Shifts the release time. Negative stops waiting that many minutes before the clear window starts, leaving time to cool down and slew.">
+                                    <TextBlock VerticalAlignment="Center" Text="offset" />
+                                    <ninactrl:UnitTextBox
+                                        MinWidth="55"
+                                        Margin="5,0,0,0"
+                                        VerticalAlignment="Center"
+                                        VerticalContentAlignment="Center"
+                                        IsEnabled="{Binding OffsetEnabled}"
+                                        Text="{Binding OffsetMinutes}"
+                                        TextAlignment="Right"
+                                        Unit="min" />
+                                </StackPanel>
+
+                            </WrapPanel>
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="The live reading over the last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover for the hours ahead" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                MaxWidth="240"
+                                TextTrimming="CharacterEllipsis"
+                                Text="{Binding Verdict}"
+                                ToolTip="{Binding ForecastStatus}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.WaitForClearForecast_Mini">
+        <mini:MiniSequenceItem>
+            <mini:MiniSequenceItem.SequenceItemContent>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding ClearHours}" />
+                    <TextBlock VerticalAlignment="Center" Text="h clear, " />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding WindowText}" />
+                </StackPanel>
+            </mini:MiniSequenceItem.SequenceItemContent>
+        </mini:MiniSequenceItem>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:WaitForTimeNotifying}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <WrapPanel Orientation="Horizontal">
+                    <StackPanel Margin="0,2,0,2" Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="{ns:Loc LblSource}" />
+                        <ComboBox
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            DisplayMemberPath="Name"
+                            ItemsSource="{Binding DateTimeProviders}"
+                            SelectedItem="{Binding SelectedProvider}" />
+                        <TextBlock
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            Text="{ns:Loc LblTime}" />
+                        <TextBox
+                            MinWidth="40"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            IsEnabled="{Binding HasFixedTimeProvider, Converter={StaticResource InverseBooleanConverter}}">
+                            <TextBox.Text>
+                                <Binding Path="Hours">
+                                    <Binding.ValidationRules>
+                                        <rules:IntRangeRule>
+                                            <rules:IntRangeRule.ValidRange>
+                                                <rules:IntRangeChecker Maximum="23" Minimum="0" />
+                                            </rules:IntRangeRule.ValidRange>
+                                        </rules:IntRangeRule>
+                                    </Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock VerticalAlignment="Center" Text=":" />
+                        <TextBox
+                            MinWidth="40"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            IsEnabled="{Binding HasFixedTimeProvider, Converter={StaticResource InverseBooleanConverter}}">
+                            <TextBox.Text>
+                                <Binding Path="Minutes">
+                                    <Binding.ValidationRules>
+                                        <rules:IntRangeRule>
+                                            <rules:IntRangeRule.ValidRange>
+                                                <rules:IntRangeChecker Maximum="59" Minimum="0" />
+                                            </rules:IntRangeRule.ValidRange>
+                                        </rules:IntRangeRule>
+                                    </Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                        <TextBlock VerticalAlignment="Center" Text=":" />
+                        <TextBox
+                            MinWidth="40"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            IsEnabled="{Binding HasFixedTimeProvider, Converter={StaticResource InverseBooleanConverter}}">
+                            <TextBox.Text>
+                                <Binding Path="Seconds">
+                                    <Binding.ValidationRules>
+                                        <rules:IntRangeRule>
+                                            <rules:IntRangeRule.ValidRange>
+                                                <rules:IntRangeChecker Maximum="59" Minimum="0" />
+                                            </rules:IntRangeRule.ValidRange>
+                                        </rules:IntRangeRule>
+                                    </Binding.ValidationRules>
+                                </Binding>
+                            </TextBox.Text>
+                        </TextBox>
+                    </StackPanel>
+                    <StackPanel
+                        Margin="0,2,0,2"
+                        Orientation="Horizontal"
+                        Visibility="{Binding HasFixedTimeProvider, Converter={StaticResource VisibilityConverter}}">
+                        <TextBlock
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            Text="{ns:Loc LblTimeOffset}"
+                            ToolTip="{ns:Loc LblTimeOffsetTooltip}" />
+                        <ninactrl:UnitTextBox
+                            MinWidth="40"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            HorizontalContentAlignment="Right"
+                            Text="{Binding MinutesOffset}"
+                            Unit="m" />
+                    </StackPanel>
+                    <StackPanel Margin="0,2,0,2" Orientation="Horizontal">
+                        <TextBlock
+                            Margin="5,0,5,0"
+                            VerticalAlignment="Center"
+                            Text="|" />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="{ns:Loc LblDayRolloverTime}"
+                            ToolTip="{ns:Loc LblDayRolloverTimeTooltip}" />
+                        <TextBlock
+                            MinWidth="40"
+                            Margin="5,0,0,0"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Center"
+                            Text="{Binding RolloverTime, StringFormat={}{0:HH}:{0:mm}:{0:ss}}" />
+                    </StackPanel>
+                </WrapPanel>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.WaitForTimeNotifying_Mini">
+        <mini:MiniSequenceItem>
+            <mini:MiniSequenceItem.SequenceItemContent>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Hours, StringFormat={}{0:00}}" />
+                    <TextBlock VerticalAlignment="Center" Text=":" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Minutes, StringFormat={}{0:00}}" />
+                    <TextBlock VerticalAlignment="Center" Text=":" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding Seconds, StringFormat={}{0:00}}" />
+                </StackPanel>
+            </mini:MiniSequenceItem.SequenceItemContent>
+        </mini:MiniSequenceItem>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:WaitUntilClear}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowCharts}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="Live reading, last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover, next 24 hours" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                Text="{Binding LiveText}"
+                                ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.WaitUntilClear_Mini">
+        <mini:MiniSequenceItem>
+            <mini:MiniSequenceItem.SequenceItemContent>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="{Binding LiveText}" />
+                </StackPanel>
+            </mini:MiniSequenceItem.SequenceItemContent>
+        </mini:MiniSequenceItem>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:NotifyForecast}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <WrapPanel Orientation="Horizontal">
+                    <StackPanel
+                        Margin="0,2,10,2"
+                        Orientation="Horizontal"
+                        ToolTip="Optional text in front of the report, for example the target name">
+                        <TextBlock VerticalAlignment="Center" Text="Prefix" />
+                        <ninactrl:HintTextBox
+                            MinWidth="120"
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            VerticalContentAlignment="Center"
+                            HintText="optional"
+                            Text="{Binding Prefix}" />
+                    </StackPanel>
+                    <StackPanel
+                        Margin="0,2,0,2"
+                        Orientation="Horizontal"
+                        ToolTip="How much of the forecast the message covers. For the night reports the rest of tonight, or the whole of the coming night in daylight.">
+                        <TextBlock VerticalAlignment="Center" Text="Report" />
+                        <ComboBox
+                            Margin="8,0,0,0"
+                            VerticalAlignment="Center"
+                            DisplayMemberPath="Label"
+                            ItemsSource="{Binding WindowOptions}"
+                            SelectedValue="{Binding WindowHours}"
+                            SelectedValuePath="Hours" />
+                    </StackPanel>
+                </WrapPanel>
+            </view:SequenceBlockView.SequenceItemContent>
+            <view:SequenceBlockView.SequenceItemProgressContent>
+                <TextBlock
+                    MaxWidth="520"
+                    VerticalAlignment="Center"
+                    Text="{Binding Summary}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip="{Binding Preview}" />
+            </view:SequenceBlockView.SequenceItemProgressContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.NotifyForecast_Mini">
+        <mini:MiniSequenceItem>
+            <mini:MiniSequenceItem.SequenceItemContent>
+                <TextBlock VerticalAlignment="Center" Text="{Binding Summary}" TextTrimming="CharacterEllipsis" />
+            </mini:MiniSequenceItem.SequenceItemContent>
+        </mini:MiniSequenceItem>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:NotifyConditions}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock VerticalAlignment="Center" Text="Prefix" />
+                    <ninactrl:HintTextBox
+                        MinWidth="160"
+                        Margin="5,0,0,0"
+                        VerticalAlignment="Center"
+                        VerticalContentAlignment="Center"
+                        HintText="optional, e.g. Session start"
+                        Text="{Binding Prefix}" />
+                </StackPanel>
+            </view:SequenceBlockView.SequenceItemContent>
+            <view:SequenceBlockView.SequenceItemProgressContent>
+                <TextBlock
+                    MaxWidth="520"
+                    VerticalAlignment="Center"
+                    Text="{Binding Preview}"
+                    TextTrimming="CharacterEllipsis"
+                    ToolTip="{Binding Preview}" />
+            </view:SequenceBlockView.SequenceItemProgressContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:LoopWhileClear}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowForecast}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="Live reading, last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover, next 14 hours" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                Text="{Binding LiveText}"
+                                ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast, next 14 hours" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.LoopWhileClear_Mini">
+        <mini:MiniCondition>
+            <mini:MiniCondition.ConditionProgressContent>
+                <ContentPresenter Content="{StaticResource ClearOMeter_SkyStateProgress}" />
+            </mini:MiniCondition.ConditionProgressContent>
+        </mini:MiniCondition>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:LoopWhileNotClear}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowForecast}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="Live reading, last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover, next 14 hours" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                Text="{Binding LiveText}"
+                                ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast, next 14 hours" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.LoopWhileNotClear_Mini">
+        <mini:MiniCondition>
+            <mini:MiniCondition.ConditionProgressContent>
+                <ContentPresenter Content="{StaticResource ClearOMeter_SkyStateProgress}" />
+            </mini:MiniCondition.ConditionProgressContent>
+        </mini:MiniCondition>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:LoopWhileCloudy}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowForecast}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="Live reading, last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover, next 14 hours" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                Text="{Binding LiveText}"
+                                ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast, next 14 hours" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.LoopWhileCloudy_Mini">
+        <mini:MiniCondition>
+            <mini:MiniCondition.ConditionProgressContent>
+                <ContentPresenter Content="{StaticResource ClearOMeter_SkyStateProgress}" />
+            </mini:MiniCondition.ConditionProgressContent>
+        </mini:MiniCondition>
+    </DataTemplate>
+
+    <DataTemplate DataType="{x:Type local:LoopWhileOvercast}">
+        <view:SequenceBlockView>
+            <view:SequenceBlockView.SequenceItemContent>
+                <!--
+                    Everything on the collapsed line lives in the expander's header, so it stays on the top line when
+                    the charts open underneath as the expander's content, across the full width. The state label is
+                    here rather than in N.I.N.A.'s progress slot for the same reason: that slot is centred against the
+                    whole block, charts and all. N.I.N.A.'s own buttons are centred the same way and cannot be moved
+                    from a plugin.
+                -->
+                <Expander
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    IsExpanded="{Binding ShowForecast}"
+                    ToolTip="Show the live reading and the forecast in full">
+                    <Expander.Header>
+                        <Grid HorizontalAlignment="Stretch">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+
+
+                            <!--  The thumbnails, right up against the state label, and gone once the full charts are open.  -->
+                            <Grid
+                                Grid.Column="1"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                Visibility="{Binding SparklineVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <oxy:PlotView
+                                    Width="110"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.LiveSparklineModel}"
+                                    ToolTip="Live reading, last 90 minutes" />
+                                <oxy:PlotView
+                                    Grid.Column="1"
+                                    Width="110"
+                                    Height="22"
+                                    Margin="8,0,0,0"
+                                    VerticalAlignment="Center"
+                                    Background="Transparent"
+                                    IsHitTestVisible="False"
+                                    Model="{Binding Charts.ForecastSparklineModel}"
+                                    ToolTip="Forecast cloud cover, next 14 hours" />
+                            </Grid>
+
+                            <TextBlock
+                                Grid.Column="2"
+                                Margin="12,0,0,0"
+                                VerticalAlignment="Center"
+                                FontWeight="Bold"
+                                Foreground="{StaticResource ButtonForegroundBrush}"
+                                Text="{Binding LiveText}"
+                                ToolTip="{Binding StatusText}" />
+                        </Grid>
+                    </Expander.Header>
+
+                    <!--  The expander's own content, so it runs the full width of the block.  -->
+                    <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
+                        <TextBlock Margin="0,6,0,0" Text="Live reading, last 90 minutes" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.LiveChartModel}" />
+                        <TextBlock Margin="0,6,0,0" Text="Forecast, next 14 hours" />
+                        <oxy:PlotView
+                            Height="110"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Stretch"
+                            Background="Transparent"
+                            IsHitTestVisible="False"
+                            Model="{Binding Charts.ForecastChartModel}" />
+                    </StackPanel>
+                </Expander>
+            </view:SequenceBlockView.SequenceItemContent>
+        </view:SequenceBlockView>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Sequencer.LoopWhileOvercast_Mini">
+        <mini:MiniCondition>
+            <mini:MiniCondition.ConditionProgressContent>
+                <ContentPresenter Content="{StaticResource ClearOMeter_SkyStateProgress}" />
+            </mini:MiniCondition.ConditionProgressContent>
+        </mini:MiniCondition>
+    </DataTemplate>
+</ResourceDictionary>

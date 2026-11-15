@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows8.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <RootNamespace>NINA.Plugin.ClearOMeter</RootNamespace>
+    <AssemblyName>NINA.Plugin.ClearOMeter</AssemblyName>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <UseWPF>true</UseWPF>
+    <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="ClearOMeter.Tests\**\*.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Embedded so the plugin list shows the logo on any machine, through the pack URI in AssemblyInfo. -->
+    <Resource Include="images\ClearOMeter.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NINA.Plugin" Version="3.2.0.9001" />
+    <!-- Same versions N.I.N.A. 3.2 itself ships, so the plugin binds to the assemblies already in its folder. -->
+    <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
+    <PackageReference Include="OxyPlot.Contrib.Wpf" Version="2.1.2" />
+  </ItemGroup>
+  <Target Name="PostBuild" AfterTargets="PostBuildEvent">
+    <PropertyGroup>
+      <ClearOMeterPluginDir>$(LOCALAPPDATA)\NINA\Plugins\3.0.0\Clear-O-Meter</ClearOMeterPluginDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(ClearOMeterPluginDir)" />
+    <!-- WarnAndContinue, not silence: a running N.I.N.A. holds a lock on the deployed DLL, so this copy fails.
+         The previous 'xcopy /c' swallowed that error and the build still reported success, which left N.I.N.A.
+         running a stale plugin. A build warning makes the failed deployment visible instead. -->
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(ClearOMeterPluginDir)" ContinueOnError="WarnAndContinue" />
+  </Target>
+</Project>

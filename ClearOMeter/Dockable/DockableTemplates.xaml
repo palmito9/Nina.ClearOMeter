@@ -1,0 +1,52 @@
+<ResourceDictionary
+    x:Class="NINA.Plugin.ClearOMeter.Dockable.DockableTemplates"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:oxy="clr-namespace:OxyPlot.Wpf;assembly=OxyPlot.Wpf">
+
+    <!--  N.I.N.A.'s PaneTemplateSelector looks the view up by the view model's full type name plus "_Dockable".  -->
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Dockable.ForecastDockableVM_Dockable">
+        <Grid Margin="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <oxy:PlotView
+                Grid.Row="0"
+                MinHeight="140"
+                Background="Transparent"
+                Model="{Binding Model}" />
+            <TextBlock
+                Grid.Row="1"
+                Margin="0,4,0,0"
+                FontWeight="Bold"
+                Foreground="{StaticResource ButtonForegroundBrush}"
+                Text="{Binding Tonight}"
+                TextAlignment="Center"
+                TextTrimming="CharacterEllipsis"
+                ToolTip="{Binding TonightTooltip}" />
+        </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:Key="NINA.Plugin.ClearOMeter.Dockable.LiveDockableVM_Dockable">
+        <Grid Margin="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <oxy:PlotView
+                Grid.Row="0"
+                MinHeight="120"
+                Background="Transparent"
+                Model="{Binding Model}" />
+            <TextBlock
+                Grid.Row="1"
+                Margin="0,4,0,0"
+                FontWeight="Bold"
+                Foreground="{StaticResource ButtonForegroundBrush}"
+                Text="{Binding Headline}"
+                ToolTip="{Binding Detail}" />
+        </Grid>
+    </DataTemplate>
+
+</ResourceDictionary>

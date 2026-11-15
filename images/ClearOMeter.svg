@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Clear-O-Meter">
+  <title>Clear-O-Meter</title>
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#1b2a44"/>
+      <stop offset="60%" stop-color="#101a2b"/>
+      <stop offset="100%" stop-color="#070b13"/>
+    </radialGradient>
+    <!-- The dial carries the meaning: overcast red on the left, sweeping through haze to clear cyan. -->
+    <linearGradient id="dial" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c2413c"/>
+      <stop offset="34%" stop-color="#d98b3a"/>
+      <stop offset="62%" stop-color="#cfd6de"/>
+      <stop offset="100%" stop-color="#43d6ff"/>
+    </linearGradient>
+    <linearGradient id="needle" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e8eef6"/>
+      <stop offset="100%" stop-color="#8fe7ff"/>
+    </linearGradient>
+    <linearGradient id="cloud" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#9fadbf"/>
+      <stop offset="100%" stop-color="#57647a"/>
+    </linearGradient>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <circle cx="256" cy="256" r="248" fill="url(#sky)"/>
+  <circle cx="256" cy="256" r="243" fill="none" stroke="#2b3a55" stroke-width="5"/>
+
+  <!-- Gauge: open-bottom ring, 195 to -15 degrees, centred on (256,238) -->
+  <path d="M 74.6 322.4 A 196 196 0 1 1 437.4 322.4 L 381.5 307.4 A 138 138 0 1 0 130.5 307.4 Z" fill="url(#dial)"/>
+  <path d="M 74.6 322.4 A 196 196 0 1 1 437.4 322.4 L 381.5 307.4 A 138 138 0 1 0 130.5 307.4 Z" fill="none" stroke="#0a0f1a" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Ticks from the overcast end to the clear end -->
+  <g fill="#0a0f1a" opacity="0.75">
+    <path d="M 146.7 246.1 L 118.9 230.1 L 107.7 249.5 L 135.5 265.5 Z"/>
+    <path d="M 187.3 172.4 L 168.1 148.4 L 151.3 161.9 L 170.5 185.9 Z"/>
+    <path d="M 240.8 136.0 L 240.8 105.0 L 271.2 105.0 L 271.2 136.0 Z"/>
+    <path d="M 324.7 172.4 L 343.9 148.4 L 360.7 161.9 L 341.5 185.9 Z"/>
+    <path d="M 365.3 246.1 L 393.1 230.1 L 404.3 249.5 L 376.5 265.5 Z"/>
+  </g>
+
+  <!-- Night sky inside the clear half: faint stars, then the star the needle points at -->
+  <g fill="#dff4ff">
+    <circle cx="322" cy="152" r="3.4" opacity="0.85"/>
+    <circle cx="378" cy="214" r="2.8" opacity="0.7"/>
+    <circle cx="300" cy="196" r="2.2" opacity="0.6"/>
+    <circle cx="349" cy="232" r="2.4" opacity="0.55"/>
+  </g>
+  <g filter="url(#glow)">
+    <path d="M 356 163 L 361.6 180.4 L 379 186 L 361.6 191.6 L 356 209 L 350.4 191.6 L 333 186 L 350.4 180.4 Z" fill="#cdf3ff"/>
+  </g>
+
+  <!-- Cloud tucked under the overcast end, small enough to leave the hub and dial readable -->
+  <g opacity="0.96" transform="translate(42 132) scale(0.62)">
+    <path d="M 130 372
+             a 46 46 0 0 1 3 -91.8
+             a 54 54 0 0 1 98 -22
+             a 40 40 0 0 1 57 34
+             a 40 40 0 0 1 -6 79.8
+             Z" fill="url(#cloud)"/>
+    <path d="M 130 372
+             a 46 46 0 0 1 3 -91.8
+             a 54 54 0 0 1 98 -22
+             a 40 40 0 0 1 57 34
+             a 40 40 0 0 1 -6 79.8
+             Z" fill="none" stroke="#0a0f1a" stroke-width="5" stroke-linejoin="round" opacity="0.55"/>
+  </g>
+
+  <!-- Needle, swung into the clear -->
+  <g>
+    <path d="M 325.6 141.2 L 238.6 225.6 L 275.9 251.4 Z" fill="url(#needle)"/>
+    <circle cx="256" cy="238" r="34" fill="#0d1523" stroke="url(#needle)" stroke-width="8"/>
+    <circle cx="256" cy="238" r="11" fill="#8fe7ff"/>
+  </g>
+</svg>

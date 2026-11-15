@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "Clear-O-Meter - N.I.N.A. 3.2": {
+      "commandName": "Executable",
+      "executablePath": "C:\\Program Files\\N.I.N.A. - Nighttime Imaging 'N' Astronomy\\NINA.exe"
+    }
+  }
+}
