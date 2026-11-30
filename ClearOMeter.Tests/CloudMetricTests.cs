@@ -107,5 +107,20 @@ namespace ClearOMeter.Tests {
             Assert.That(ForecastEvaluator.EffectiveCloud(Hour(100, 50, 100, 100), metric), Is.EqualTo(77.5).Within(0.1));
             Assert.That(ForecastEvaluator.EffectiveCloud(Hour(0, 0, 0, 0), metric), Is.EqualTo(0));
         }
+
+        [Test]
+        public void TheReportShowsTheNumberEachHourWasJudgedOn() {
+            var thresholds = new ForecastThresholds(50, 20, 80, true, CloudCoverMetric.LowMidHalfHigh);
+            var cirrus = new ForecastHour(Base, 100, 0, 0, 0, 100);
+            var low = new ForecastHour(Base.AddHours(1), 90, 0, 60, 0, 0);
+            var snapshot = ForecastSnapshot.Success(Base, "m", 46.5, 6.6, new[] { cirrus, low });
+
+            var result = ForecastEvaluator.EvaluateRun(snapshot, Base, 2, thresholds);
+            var lines = ForecastEvaluator.Report(result, thresholds).Split('\n');
+
+            Assert.That(result.Reason, Does.Contain("cloud 60%"));
+            Assert.That(lines[1], Does.Contain("cloud= 50%").And.Not.Contain("exceeds"));
+            Assert.That(lines[2], Does.Contain("cloud= 60%").And.Contain("exceeds"));
+        }
 }
 }

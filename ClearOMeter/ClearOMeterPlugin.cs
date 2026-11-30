@@ -228,8 +228,9 @@ namespace NINA.Plugin.ClearOMeter {
                     return $"Fetch failed at {snapshot.FetchedUtc.ToLocalTime():HH:mm}: {snapshot.Error}";
                 }
                 var now = snapshot.HourAt(DateTime.UtcNow);
-                var current = now == null ? "n/a" : $"cloud {now.CloudCover?.ToString("0") ?? "n/a"}%, precip {now.PrecipitationProbability?.ToString("0") ?? "n/a"}%";
-                return $"Fetched {snapshot.FetchedUtc.ToLocalTime():HH:mm}, until {snapshot.CoverageEndUtc.ToLocalTime():ddd HH:mm}. This hour: {current} ({runtime.SkyState.ForecastState})";
+                var thresholds = runtime.Thresholds;
+                var current = now == null ? "n/a" : $"cloud {ForecastEvaluator.EffectiveCloud(now, thresholds.Metric)?.ToString("0") ?? "n/a"}%, precip {now.PrecipitationProbability?.ToString("0") ?? "n/a"}%";
+                return $"Fetched {snapshot.FetchedUtc.ToLocalTime():HH:mm}, until {snapshot.CoverageEndUtc.ToLocalTime():ddd HH:mm}. This hour: {current} ({ForecastEvaluator.Classify(now, thresholds)})";
             }
         }
 

@@ -202,7 +202,7 @@ namespace NINA.Plugin.ClearOMeter.Forecast {
             var bad = checkedHours.Where(h => Classify(h, thresholds) != SkyState.Clear).ToList();
             var reason = bad.Count == 0
                 ? $"{requiredHours}h clear from {slotStart.ToLocalTime():yyyy-MM-dd HH:mm}"
-                : $"{bad.Count} of {requiredHours}h above threshold, first at {bad[0].StartUtc.ToLocalTime():HH:mm} (cloud {bad[0].CloudCover:0}%, precip {bad[0].PrecipitationProbability:0}%)";
+                : $"{bad.Count} of {requiredHours}h above threshold, first at {bad[0].StartUtc.ToLocalTime():HH:mm} (cloud {EffectiveCloud(bad[0], thresholds.Metric):0}%, precip {bad[0].PrecipitationProbability:0}%)";
             return new ClearRunResult(bad.Count == 0, windowStartUtc, requiredHours, checkedHours, reason);
         }
 
@@ -272,7 +272,7 @@ namespace NINA.Plugin.ClearOMeter.Forecast {
             foreach (var h in result.CheckedHours) {
                 var flag = Classify(h, thresholds) == SkyState.Clear ? "" : "  <-- exceeds threshold";
                 sb.AppendLine(string.Format(CultureInfo.InvariantCulture, "  {0:HH:mm}  cloud={1,3}%  precip_prob={2,3}%{3}",
-                    h.StartUtc.ToLocalTime(), h.CloudCover?.ToString("0", CultureInfo.InvariantCulture) ?? "n/a", h.PrecipitationProbability?.ToString("0", CultureInfo.InvariantCulture) ?? "n/a", flag));
+                    h.StartUtc.ToLocalTime(), EffectiveCloud(h, thresholds.Metric)?.ToString("0", CultureInfo.InvariantCulture) ?? "n/a", h.PrecipitationProbability?.ToString("0", CultureInfo.InvariantCulture) ?? "n/a", flag));
             }
             return sb.ToString();
         }
