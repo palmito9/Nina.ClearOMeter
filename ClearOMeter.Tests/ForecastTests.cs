@@ -49,6 +49,23 @@ namespace ClearOMeter.Tests {
         }
 
         [Test]
+        public void Parse_PrecipitationProbabilityDescribesThePrecedingHour() {
+            var body = "{\"hourly\":{\"time\":[1767222000,1767225600,1767229200],\"cloud_cover\":[10,20,30],\"precipitation_probability\":[5,60,15]}}";
+            var hours = OpenMeteoClient.Parse(body);
+            Assert.That(hours[0].PrecipitationProbability, Is.EqualTo(60), "the value stamped 00:00 is for 23:00-00:00");
+            Assert.That(hours[1].PrecipitationProbability, Is.EqualTo(15));
+            Assert.That(hours[2].PrecipitationProbability, Is.Null, "its value would be stamped after the response ends");
+            Assert.That(hours.Select(h => h.CloudCover), Is.EqualTo(new double?[] { 10, 20, 30 }), "cloud cover is instantaneous and stays put");
+        }
+
+        [Test]
+        public void Parse_PrecipitationAcrossAGapIsMissing() {
+            var body = "{\"hourly\":{\"time\":[1767222000,1767229200],\"cloud_cover\":[10,30],\"precipitation_probability\":[5,15]}}";
+            var hours = OpenMeteoClient.Parse(body);
+            Assert.That(hours[0].PrecipitationProbability, Is.Null, "00:00 is missing, and 01:00 belongs to 00:00-01:00");
+        }
+
+        [Test]
         public void Parse_ErrorResponseThrows() {
             Assert.Throws<FormatException>(() => OpenMeteoClient.Parse("{\"error\":true,\"reason\":\"bad model\"}"));
         }

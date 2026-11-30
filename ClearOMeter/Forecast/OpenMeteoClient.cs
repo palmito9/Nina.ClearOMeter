@@ -70,10 +70,18 @@ namespace NINA.Plugin.ClearOMeter.Forecast {
                 throw new FormatException("Open-Meteo hourly arrays have mismatched lengths");
             }
 
+            var precipitationByHourEnd = new Dictionary<DateTime, double?>();
+            if (precip != null) {
+                for (var i = 0; i < time.Count; i++) {
+                    precipitationByHourEnd[DateTimeOffset.FromUnixTimeSeconds(time[i].Value<long>()).UtcDateTime] = precip[i].Value<double?>();
+                }
+            }
+
             var hours = new List<ForecastHour>(time.Count);
             for (var i = 0; i < time.Count; i++) {
                 var start = DateTimeOffset.FromUnixTimeSeconds(time[i].Value<long>()).UtcDateTime;
-                hours.Add(new ForecastHour(start, cloud[i].Value<double?>(), precip?[i].Value<double?>(),
+                precipitationByHourEnd.TryGetValue(start.AddHours(1), out var precipitation);
+                hours.Add(new ForecastHour(start, cloud[i].Value<double?>(), precipitation,
                     Value(low, i), Value(mid, i), Value(high, i)));
             }
             hours.Sort((a, b) => a.StartUtc.CompareTo(b.StartUtc));
