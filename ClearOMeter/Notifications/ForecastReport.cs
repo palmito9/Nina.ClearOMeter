@@ -19,8 +19,14 @@ namespace NINA.Plugin.ClearOMeter.Notifications {
     public static class ForecastReport {
         public const int MaxHours = 24;
 
-        // As wide as a phone will show without wrapping the strip, which would break the ruler underneath it.
-        public const int MaxBars = 60;
+        // As wide as a phone will show a chat line without reflowing it. The cap has to be on the whole rendered
+        // line rather than on the bars alone: a reflowed line puts the clock times under the wrong bars, which is
+        // the one failure the monospace convention exists to prevent.
+        public const int MaxWidth = 38;
+
+        // The ruler is the longer of the two lines - the lead cell, a cell per bar, then the last label hanging
+        // off the end - so the bars get whatever is left once those two are paid for.
+        public const int MaxBars = MaxWidth - LeadPad - LabelWidth;
 
         // Eight block heights, so each bar covers 12.5% of cloud cover.
         private const string Levels = "▁▂▃▄▅▆▇█";

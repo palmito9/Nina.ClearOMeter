@@ -12,6 +12,8 @@ namespace ClearOMeter.Tests {
     public class ForecastReportTests {
         private static readonly DateTime Base = new DateTime(2026, 9, 18, 18, 0, 0, DateTimeKind.Utc);
 
+        private const char NewLine = (char)10;
+
         private static readonly ForecastThresholds Thresholds =
             new ForecastThresholds(20, 20, 80, true, CloudCoverMetric.ModelTotal);
 
@@ -80,10 +82,13 @@ namespace ClearOMeter.Tests {
             var hours = ForecastReport.Within(snapshot, Window(12).from, Window(12).to);
             var perHour = ForecastReport.BarsPerHour(hours.Count);
 
-            // Forty minutes into the third hour, at three bars an hour, is the third bar of that hour.
+            // Forty minutes into the third hour lands on whichever bar covers that part of the hour - stated as a
+            // fraction of the hour rather than a bar number, so the test says the same thing at any density.
             var now = Base.AddHours(2).AddMinutes(40);
             var index = ForecastReport.NowIndex(hours, now, perHour);
-            Assert.That(index, Is.EqualTo(ForecastReport.LeadPad + (2 * perHour) + 2));
+            Assert.That(index, Is.EqualTo(ForecastReport.LeadPad + (int)((2 + (40 / 60d)) * perHour)));
+            Assert.That(index, Is.GreaterThanOrEqualTo(ForecastReport.LeadPad + (2 * perHour)), "inside the third hour");
+            Assert.That(index, Is.LessThan(ForecastReport.LeadPad + (3 * perHour)), "and not yet into the fourth");
             Assert.That(ForecastReport.Ruler(hours, perHour, index), Does.Contain(ForecastReport.NowMark.ToString()));
         }
 
@@ -252,6 +257,40 @@ namespace ClearOMeter.Tests {
 
             Assert.That(ForecastReport.Format(failed, Thresholds, window.from, window.to, "m"), Does.Contain("host unreachable"));
             Assert.That(ForecastReport.Format(null, Thresholds, window.from, window.to, "m"), Does.Contain("no forecast yet"));
+        }
+
+        // A phone reflows a chat line past about forty characters, and a reflowed strip drops the clock times
+        // onto the wrong bars - the one failure the whole monospace convention exists to prevent. So the cap
+        // belongs to the rendered line, not to the bar count: the ruler is the longer of the two lines, because
+        // the last label hangs off the end of the strip, and it is the one that has to fit.
+        [Test]
+        public void NeitherStripLineOutgrowsAPhoneForAnyLengthOfNight() {
+            for (var length = 1; length <= ForecastReport.MaxHours; length++) {
+                var snapshot = Snapshot(Enumerable.Repeat(10d, length).ToArray());
+                var window = Window(length);
+                var message = ForecastReport.Format(snapshot, Thresholds, window.from, window.to, "m");
+
+                foreach (var line in message.Split(NewLine).Skip(1)) {
+                    var cells = line.Substring(line.IndexOf('`') + 1).TrimEnd('`');
+                    Assert.That(cells.Length, Is.LessThanOrEqualTo(ForecastReport.MaxWidth), $"{length}h: {cells}");
+                }
+            }
+        }
+
+        // The two lines are only readable together, so whatever the cap costs the bars, it must cost the ruler
+        // the same: equal lead, one ruler cell per bar, and the overhang paid for out of the same budget.
+        [Test]
+        public void TheRulerIsBuiltToTheSameBudgetAsTheBars() {
+            Assert.That(ForecastReport.MaxBars + ForecastReport.LeadPad + ForecastReport.LabelWidth,
+                Is.EqualTo(ForecastReport.MaxWidth), "the bars get what is left once the lead and the overhang are paid");
+
+            var snapshot = Snapshot(Enumerable.Repeat(10d, 16).ToArray());
+            var hours = ForecastReport.Within(snapshot, Window(16).from, Window(16).to);
+            var perHour = ForecastReport.BarsPerHour(hours.Count);
+
+            Assert.That(ForecastReport.Bars(hours, Thresholds, perHour), Has.Length.LessThanOrEqualTo(ForecastReport.MaxBars));
+            Assert.That(ForecastReport.Ruler(hours, perHour, ForecastReport.LeadPad + (hours.Count * perHour)),
+                Has.Length.LessThanOrEqualTo(ForecastReport.MaxWidth), "mark past the last bar and all");
         }
 
         [Test]
