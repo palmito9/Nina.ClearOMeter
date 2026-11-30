@@ -446,22 +446,40 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <TextBlock
                         Grid.ColumnSpan="2"
                         Margin="0,0,0,6"
                         FontStyle="Italic"
-                        Text="The Notify Conditions instruction sends the current sky and weather through Ground Station, using the services you already configured there. Clear-O-Meter never asks for webhooks or tokens of its own."
+                        Text="The notification instructions post to a Discord channel through its webhook. In Discord, open Edit Channel → Integrations → Webhooks, create one and paste its URL here. It is stored encrypted for your Windows user, so a profile copied to another computer or user needs it entered again."
                         TextWrapping="Wrap" />
 
-                    <Grid Grid.Row="1">
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Discord webhook URL"
+                            ToolTip="Edit Channel → Integrations → Webhooks → Copy Webhook URL." />
+                        <TextBox
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.DiscordWebhookUrl}"
+                            ToolTip="Edit Channel → Integrations → Webhooks → Copy Webhook URL." />
+                    </Grid>
+
+                    <Grid Grid.Row="2">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="210" />
                             <ColumnDefinition Width="135" />
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -503,7 +521,7 @@
                             Margin="0,2,10,2"
                             VerticalAlignment="Center"
                             Text="Send to Discord"
-                            ToolTip="Uses the Discord webhook already configured in Ground Station." />
+                            ToolTip="Posts to the webhook above." />
                         <CheckBox
                             Grid.Row="2"
                             Grid.Column="1"
@@ -512,31 +530,16 @@
                             VerticalAlignment="Center"
                             IsChecked="{Binding Settings.NotifyDiscord}"
                             IsEnabled="{Binding Settings.NotificationsEnabled}"
-                            ToolTip="Uses the Discord webhook already configured in Ground Station." />
-                        <TextBlock
-                            Grid.Row="3"
-                            Margin="0,2,10,2"
-                            VerticalAlignment="Center"
-                            Text="Send to Telegram"
-                            ToolTip="Uses the Telegram bot already configured in Ground Station." />
-                        <CheckBox
-                            Grid.Row="3"
-                            Grid.Column="1"
-                            Margin="0,2"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Center"
-                            IsChecked="{Binding Settings.NotifyTelegram}"
-                            IsEnabled="{Binding Settings.NotificationsEnabled}"
-                            ToolTip="Uses the Telegram bot already configured in Ground Station." />
+                            ToolTip="Posts to the webhook above." />
                     </Grid>
 
                     <StackPanel
-                        Grid.Row="1"
+                        Grid.Row="2"
                         Grid.Column="1"
                         Margin="0,2,0,0"
                         VerticalAlignment="Top"
                         Orientation="Vertical">
-                        <TextBlock Text="{Binding GroundStationStatus}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding NotificationStatus}" TextWrapping="Wrap" />
                         <TextBlock Margin="0,6,0,2" Text="Preview" />
                         <TextBlock Text="{Binding NotificationPreview}" TextWrapping="Wrap" />
                         <Button

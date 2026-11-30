@@ -18,7 +18,7 @@ using System.Threading.Tasks;
 namespace NINA.Plugin.ClearOMeter.Sequencer {
 
     [ExportMetadata("Name", "Notify Conditions")]
-    [ExportMetadata("Description", "Sends the current sky and weather conditions through Ground Station")]
+    [ExportMetadata("Description", "Sends the current sky and weather conditions to Discord")]
     [ExportMetadata("Icon", "ClearOMeterNotifyLiveSVG")]
     [ExportMetadata("Category", "Clear-O-Meter")]
     [Export(typeof(ISequenceItem))]
@@ -75,8 +75,8 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
             var settings = runtime.Settings;
             if (!settings.NotificationsEnabled) {
                 i.Add("Notifications are disabled in the Clear-O-Meter options");
-            } else if (!runtime.Notifier.IsInstalled) {
-                i.Add("Ground Station is not installed");
+            } else if (!runtime.Notifier.IsConfigured) {
+                i.Add("No Discord webhook URL is set in the Clear-O-Meter options");
             } else if (EnabledChannels().Count == 0) {
                 i.Add("No notification service is enabled in the Clear-O-Meter options");
             }
@@ -90,9 +90,6 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
             var channels = new List<NotificationChannel>();
             if (settings.NotifyDiscord) {
                 channels.Add(NotificationChannel.Discord);
-            }
-            if (settings.NotifyTelegram) {
-                channels.Add(NotificationChannel.Telegram);
             }
             return channels;
         }

@@ -24,7 +24,7 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
     // courtesy sent elsewhere, and a "sending to Discord" flicker every few minutes would bury the countdown that
     // the instruction is actually there to show.
     [ExportMetadata("Name", "Wait for Time (Notify)")]
-    [ExportMetadata("Description", "Waits for a time like N.I.N.A.'s Wait For Time, sending the conditions through Ground Station while it waits")]
+    [ExportMetadata("Description", "Waits for a time like N.I.N.A.'s Wait For Time, sending the conditions to Discord while it waits")]
     [ExportMetadata("Icon", "ClearOMeterWaitTimeNotifySVG")]
     [ExportMetadata("Category", "Clear-O-Meter")]
     [Export(typeof(ISequenceItem))]
@@ -140,7 +140,6 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
             var settings = runtime.Settings;
             var channels = new List<NotificationChannel>();
             if (settings.NotifyDiscord) { channels.Add(NotificationChannel.Discord); }
-            if (settings.NotifyTelegram) { channels.Add(NotificationChannel.Telegram); }
             if (channels.Count == 0) {
                 return;
             }

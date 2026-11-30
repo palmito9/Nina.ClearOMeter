@@ -1,8 +1,11 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 [assembly: InternalsVisibleTo("ClearOMeter.Tests")]
+
+[assembly: SupportedOSPlatform("windows")]
 
 [assembly: Guid("8d08d44b-c4fe-4b51-a2c1-acb1f5c3944a")]
 
@@ -52,10 +55,10 @@ Sky temperature needs a scale to become a cloud percentage. Set one by hand, or 
 - **Wait Until Clear Forecast** holds the sequence until the forecast shows enough clear hours, now or from the moment they start.
 - **Wait Until Clear** holds it until the weather device reads Clear.
 - **Loop While Clear**, **Not Clear**, **Cloudy**, **Overcast** keep a block running while the device reads that state, and stop it when it changes.
-- **Notify Conditions** and **Notify Forecast** send the current conditions, or the forecast for the night, to Discord or Telegram.
+- **Notify Conditions** and **Notify Forecast** send the current conditions, or the forecast for the night, to Discord.
 - **Wait for Time (Notify)** is N.I.N.A.'s Wait for Time, sending the conditions while it waits.
 
-Notifications go through the **Ground Station** plugin, which must be installed and set up.
+Notifications go to a Discord channel through a webhook you set in the options.
 
 ## Panels
 

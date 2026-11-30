@@ -162,7 +162,7 @@ namespace NINA.Plugin.ClearOMeter {
         public ICommand ResetHistoryCommand { get; }
         public ICommand SendTestNotificationCommand { get; }
 
-        public string GroundStationStatus => runtime.Notifier.Status;
+        public string NotificationStatus => runtime.Notifier.Status;
 
         // The same line the Notify Conditions instruction would send right now.
         public string NotificationPreview {
@@ -178,7 +178,6 @@ namespace NINA.Plugin.ClearOMeter {
         private async Task SendTestNotification() {
             var channels = new List<NotificationChannel>();
             if (Settings.NotifyDiscord) { channels.Add(NotificationChannel.Discord); }
-            if (Settings.NotifyTelegram) { channels.Add(NotificationChannel.Telegram); }
             if (!Settings.NotificationsEnabled || channels.Count == 0) {
                 MyMessageBox.Show("Enable notifications and at least one service first.", "Clear-O-Meter", MessageBoxButton.OK, MessageBoxResult.OK);
                 return;
@@ -324,6 +323,7 @@ namespace NINA.Plugin.ClearOMeter {
             RaisePropertyChanged(nameof(SkyTemperatureVisibility));
             RaisePropertyChanged(nameof(CloudCoverNoteVisibility));
             RaisePropertyChanged(nameof(NotificationPreview));
+            RaisePropertyChanged(nameof(NotificationStatus));
 
             // Thresholds, metric, site and twilight all change what the chart draws, so redraw it now rather than
             // leaving the page showing the previous settings until the next evaluation tick.
@@ -339,7 +339,7 @@ namespace NINA.Plugin.ClearOMeter {
             RaisePropertyChanged(nameof(HistoryText));
             RaisePropertyChanged(nameof(RecordingText));
             RaisePropertyChanged(nameof(QualityHeadline));
-            RaisePropertyChanged(nameof(GroundStationStatus));
+            RaisePropertyChanged(nameof(NotificationStatus));
             RaisePropertyChanged(nameof(NotificationPreview));
             RaisePropertyChanged(nameof(QualityDetail));
             RaisePropertyChanged(nameof(DarkTimeText));

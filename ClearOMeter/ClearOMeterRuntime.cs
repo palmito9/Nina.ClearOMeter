@@ -33,7 +33,7 @@ namespace NINA.Plugin.ClearOMeter {
             Recorder = new SkyHistoryRecorder(Settings, Forecast);
             LiveSky.SampleAdded += Recorder.OnSample;
             SkyState = new SkyStateService(Settings, Forecast, LiveSky, Recorder);
-            Notifier = new GroundStationNotifier();
+            Notifier = new DiscordWebhookNotifier(() => Settings.DiscordWebhookUrl);
 
             if (Settings.AutoConnectWeatherDevice) {
                 _ = AutoConnectOnce(weatherDataMediator);
@@ -106,7 +106,7 @@ namespace NINA.Plugin.ClearOMeter {
         public LiveSkyMonitor LiveSky { get; }
         public SkyHistoryRecorder Recorder { get; }
         public SkyStateService SkyState { get; }
-        public GroundStationNotifier Notifier { get; }
+        public DiscordWebhookNotifier Notifier { get; }
 
         public ForecastModel ActiveModel => ForecastModels.Resolve(Settings.ForecastModelId, Settings.Site);
 

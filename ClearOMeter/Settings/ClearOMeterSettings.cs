@@ -167,7 +167,7 @@ namespace NINA.Plugin.ClearOMeter.Settings {
             }
         }
 
-        // Notifications go out through Ground Station, using whatever the user already configured there.
+        // Notifications go out to the Discord webhook below, stored encrypted for the current Windows user.
         public bool NotificationsEnabled {
             get => accessor.GetValueBoolean(nameof(NotificationsEnabled), false);
             set {
@@ -190,10 +190,10 @@ namespace NINA.Plugin.ClearOMeter.Settings {
             }
         }
 
-        public bool NotifyTelegram {
-            get => accessor.GetValueBoolean(nameof(NotifyTelegram), false);
+        public string DiscordWebhookUrl {
+            get => Secret.Unprotect(accessor.GetValueString(nameof(DiscordWebhookUrl), string.Empty));
             set {
-                accessor.SetValueBoolean(nameof(NotifyTelegram), value);
+                accessor.SetValueString(nameof(DiscordWebhookUrl), Secret.Protect(value?.Trim()));
                 RaisePropertyChanged();
             }
         }

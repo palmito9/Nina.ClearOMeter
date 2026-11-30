@@ -31,7 +31,7 @@ two panels you can dock anywhere in N.I.N.A.
 | N.I.N.A. | 3.2 or later (minimum application version `3.2.0.9001`) |
 | Platform | Windows, .NET 8 |
 | Weather device | Optional, but needed for every *live sky* feature. Any device N.I.N.A. connects in its equipment tab that reports sky temperature or cloud cover — an AAG CloudWatcher, for example |
-| Ground Station | Only for the notification instructions. Install and configure that plugin there; Clear-O-Meter never asks for webhooks or tokens of its own |
+| Discord | Only for the notification instructions: a webhook URL for the channel to post to, set under **Plugins → Clear-O-Meter** |
 | Internet | For the forecast, from [Open-Meteo](https://open-meteo.com). No account and no API key |
 
 The forecast works on its own, with no weather device connected. The live sky works on its own,
@@ -142,9 +142,9 @@ Everything below appears in the sequencer under the **Clear-O-Meter** category.
 | **Loop While Not Clear** | Loops while it reads anything but Clear, including unknown |
 | **Loop While Cloudy** | Loops while it reads Cloudy |
 | **Loop While Overcast** | Loops while it reads Overcast |
-| **Notify Conditions** | Sends the current sky and weather conditions through Ground Station |
-| **Notify Forecast** | Sends the cloud forecast for the coming night through Ground Station |
-| **Wait for Time (Notify)** | N.I.N.A.'s own Wait For Time, sending the conditions through Ground Station while it waits |
+| **Notify Conditions** | Sends the current sky and weather conditions to Discord |
+| **Notify Forecast** | Sends the cloud forecast for the coming night to Discord |
+| **Wait for Time (Notify)** | N.I.N.A.'s own Wait For Time, sending the conditions to Discord while it waits |
 
 The three waiting instructions report as they go rather than sitting silent, at the interval you
 set under Notifications — 15 minutes by default, 30 seconds at the shortest — and can send the
@@ -170,7 +170,7 @@ two sites in two profiles keep their own thresholds, their own calibration and t
 | **Site** | Latitude, longitude and elevation from the active profile, or entered by hand |
 | **Forecast (Open-Meteo)** | Model, cloud metric, max cloud cover, max precipitation probability, overcast threshold, minimum clear hours, chart length |
 | **Dark time** | Which twilight counts as dark — civil, nautical or astronomical |
-| **Notifications** | On/off, Discord and Telegram channels, reporting interval |
+| **Notifications** | On/off, Discord and its webhook URL (stored encrypted for your Windows user), reporting interval |
 | **Live sky** | Source (none, cloud cover, sky temperature), weather-device auto-connect, the manual clear/overcast temperatures, calibration on or off, and the agreement count |
 
 Recorded sky history is kept as CSV, per profile, in N.I.N.A.'s application data folder under

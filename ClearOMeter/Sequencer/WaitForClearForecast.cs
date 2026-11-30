@@ -460,7 +460,6 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
             }
             var channels = new List<NotificationChannel>();
             if (settings.NotifyDiscord) { channels.Add(NotificationChannel.Discord); }
-            if (settings.NotifyTelegram) { channels.Add(NotificationChannel.Telegram); }
             if (channels.Count == 0) {
                 return;
             }
@@ -499,7 +498,6 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
                 return channels;
             }
             if (settings.NotifyDiscord) { channels.Add(NotificationChannel.Discord); }
-            if (settings.NotifyTelegram) { channels.Add(NotificationChannel.Telegram); }
             return channels;
         }
 

@@ -171,7 +171,6 @@ namespace NINA.Plugin.ClearOMeter.Sequencer {
             }
             var channels = new List<NotificationChannel>();
             if (settings.NotifyDiscord) { channels.Add(NotificationChannel.Discord); }
-            if (settings.NotifyTelegram) { channels.Add(NotificationChannel.Telegram); }
             if (channels.Count == 0) {
                 return;
             }
