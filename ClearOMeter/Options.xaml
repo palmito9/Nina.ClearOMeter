@@ -554,6 +554,169 @@
                 </Grid>
             </GroupBox>
 
+            <GroupBox Margin="0,0,0,10" Header="InfluxDB">
+                <Grid Margin="5">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <TextBlock
+                        Grid.ColumnSpan="2"
+                        Margin="0,0,0,6"
+                        FontStyle="Italic"
+                        Text="Writes what Clear-O-Meter works out - its forecast, its sky verdict, the hourly history and the calibration - to InfluxDB for Grafana. Raw weather is left to the InfluxDB Exporter plugin; turn on its profile and host tags to join the two. Works with InfluxDB 2.x and Cloud, and with 3.x and 1.8+ through their v2-compatible write endpoint. The token is stored encrypted for your Windows user."
+                        TextWrapping="Wrap" />
+
+                    <Grid Grid.Row="1" Grid.ColumnSpan="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Server URL"
+                            ToolTip="For example http://localhost:8086 for InfluxDB 2.x and 1.8, or http://localhost:8181 for InfluxDB 3." />
+                        <TextBox
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxUrl}"
+                            ToolTip="For example http://localhost:8086 for InfluxDB 2.x and 1.8, or http://localhost:8181 for InfluxDB 3." />
+                        <TextBlock
+                            Grid.Row="1"
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Token"
+                            ToolTip="An API token that can write to the bucket. For InfluxDB 1.8 with authentication: username:password. Stored encrypted for your Windows user." />
+                        <TextBox
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxToken}"
+                            ToolTip="An API token that can write to the bucket. For InfluxDB 1.8 with authentication: username:password. Stored encrypted for your Windows user." />
+                    </Grid>
+
+                    <Grid Grid.Row="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="210" />
+                            <ColumnDefinition Width="135" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Write to InfluxDB"
+                            ToolTip="Master switch. With this off nothing is written or queued." />
+                        <CheckBox
+                            Grid.Column="1"
+                            Margin="0,2"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Center"
+                            IsChecked="{Binding Settings.InfluxEnabled}"
+                            ToolTip="Master switch. With this off nothing is written or queued." />
+                        <TextBlock
+                            Grid.Row="1"
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Organization"
+                            ToolTip="InfluxDB 2.x and Cloud only. Leave it empty for InfluxDB 3 and 1.8." />
+                        <TextBox
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxOrg}"
+                            ToolTip="InfluxDB 2.x and Cloud only. Leave it empty for InfluxDB 3 and 1.8." />
+                        <TextBlock
+                            Grid.Row="2"
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Bucket"
+                            ToolTip="The bucket (InfluxDB 2.x and Cloud), the database (InfluxDB 3), or database/retention-policy (InfluxDB 1.8)." />
+                        <TextBox
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxBucket}"
+                            ToolTip="The bucket (InfluxDB 2.x and Cloud), the database (InfluxDB 3), or database/retention-policy (InfluxDB 1.8)." />
+                        <TextBlock
+                            Grid.Row="3"
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Events measurement"
+                            ToolTip="Where sky-state changes go, as Grafana annotations. 'events' is the InfluxDB Exporter's own, so one annotation query shows both plugins." />
+                        <TextBox
+                            Grid.Row="3"
+                            Grid.Column="1"
+                            Margin="0,2"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxEventsMeasurement}"
+                            ToolTip="Where sky-state changes go, as Grafana annotations. 'events' is the InfluxDB Exporter's own, so one annotation query shows both plugins." />
+                        <TextBlock
+                            Grid.Row="4"
+                            Margin="0,2,10,2"
+                            VerticalAlignment="Center"
+                            Text="Write the live sky every"
+                            ToolTip="How often the live sky verdict is written. A change of state is written at once. The sky is evaluated every 10 s, so shorter intervals change nothing." />
+                        <ninactrl:UnitTextBox
+                            Grid.Row="4"
+                            Grid.Column="1"
+                            Width="90"
+                            Margin="0,2"
+                            HorizontalAlignment="Left"
+                            VerticalContentAlignment="Center"
+                            Text="{Binding Settings.InfluxLiveIntervalSeconds}"
+                            TextAlignment="Right"
+                            ToolTip="How often the live sky verdict is written. A change of state is written at once. The sky is evaluated every 10 s, so shorter intervals change nothing."
+                            Unit="s" />
+                    </Grid>
+
+                    <StackPanel
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Margin="0,2,0,0"
+                        VerticalAlignment="Top"
+                        Orientation="Vertical">
+                        <TextBlock Text="{Binding InfluxStatus}" TextWrapping="Wrap" />
+                        <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
+                            <Button
+                                Width="130"
+                                Height="30"
+                                Command="{Binding TestInfluxCommand}"
+                                Content="Test"
+                                ToolTip="Writes a 'Clear-O-Meter connected' annotation to the events measurement, which checks the URL, token and bucket in one go." />
+                            <Button
+                                Width="130"
+                                Height="30"
+                                Margin="6,0,0,0"
+                                Command="{Binding ExportInfluxHistoryCommand}"
+                                Content="Export history"
+                                ToolTip="Writes every recorded hour of this profile (up to 20,000) and the current calibration now. Use it once after setting InfluxDB up, or after an outage: hours already there are overwritten with the same values." />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+            </GroupBox>
+
             <GroupBox Margin="0,0,0,10" Header="Live sky">
                 <Grid Margin="5">
                     <Grid.ColumnDefinitions>

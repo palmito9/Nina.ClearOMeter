@@ -32,6 +32,7 @@ two panels you can dock anywhere in N.I.N.A.
 | Platform | Windows, .NET 8 |
 | Weather device | Optional, but needed for every *live sky* feature. Any device N.I.N.A. connects in its equipment tab that reports sky temperature or cloud cover — an AAG CloudWatcher, for example |
 | Discord | Only for the notification instructions: a webhook URL for the channel to post to, set under **Plugins → Clear-O-Meter** |
+| InfluxDB | Optional, for the InfluxDB output: InfluxDB 2.x or Cloud, or InfluxDB 3 or 1.8+ through their v2-compatible write endpoint |
 | Internet | For the forecast, from [Open-Meteo](https://open-meteo.com). No account and no API key |
 
 The forecast works on its own, with no weather device connected. The live sky works on its own,
@@ -160,6 +161,56 @@ Two dockable panels, both available from N.I.N.A.'s panel list:
 
 The forecast chart is also available inside the sequencer, next to the instructions that use it.
 
+## InfluxDB
+
+Optionally, Clear-O-Meter writes what it works out — the forecast, its verdict on the live sky, the
+hourly history the calibration learns from, and the calibration itself — to InfluxDB, for Grafana.
+Raw weather readings are left to the
+[InfluxDB Exporter](https://github.com/daleghent/nina-influxdb-exporter) plugin. Both use the tags
+`profile_name` and `host_name` — turn them on in the Exporter's options — and the same `events`
+measurement for annotations, so one dashboard can show both.
+
+Points go to `/api/v2/write` as line protocol: natively on InfluxDB 2.x and Cloud, and through the
+v2-compatible endpoint on InfluxDB 3 and 1.8+. For InfluxDB 3 the bucket is the database and the
+organization stays empty; for 1.8 the bucket is `database/retention-policy` and the token
+`username:password`. Writes go through a background queue that retries while the server is
+unreachable and never holds up a sequence. **Test** writes a "Clear-O-Meter connected"
+annotation, and **Export history** sends every recorded hour and the current calibration.
+
+| Measurement | One point per | Tags | Fields |
+|---|---|---|---|
+| `clearometer_forecast` | Forecast hour, at its start | `profile_name`, `model` | `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `precip`, `effective`, `state`, `metric`, `fetched` |
+| `clearometer_sky` | Live-sky evaluation: every 60 s by default, and at once on a change | `profile_name`, `host_name` | `state`, `percent`, `sky_temp`, `ambient`, `humidity`, `forecast_state`, `source`, `issue` |
+| `clearometer_hour` | Recorded hour, at its start | `profile_name`, `host_name` | `sky_temp`, `ambient`, `humidity`, `samples`, `sun_altitude`, `night`, `model`, `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `model_cloud`, `labelled` |
+| `clearometer_calibration` | Change in the fit | `profile_name`, `host_name` | `valid`, `status`, `clear_samples`, `overcast_samples`, `clear_baseline`, `overcast_baseline`, `night_clear`, `night_overcast`, `night_excess` and the same for `twilight`, `low_sun` and `high_sun`, `verdict`, `accuracy`, `tested_hours`, `separation`, `separation_to_noise`, `clear_spread`, `overcast_spread` |
+| `events` | Sky-state change (`name` is `clearometer_sky_state`) or Clear period (`clearometer_clear_period`) | `name`, `profile_name`, `host_name` | `title`, `text`, and `timeEnd` in milliseconds for a period |
+
+A forecast hour is a single point, overwritten whenever a newer forecast changes it, so the latest
+forecast always wins and past hours settle on the shortest-range forecast made for them — the one
+worth holding against your sensor. Each write rewrites every hour of the forecast with one
+`fetched` time, so the current forecast is the set of points with the latest `fetched`; an older
+one marks an hour the latest forecast no longer covers. `effective` and `state` follow the cloud
+metric and thresholds set when they were written, and the raw layers are there to recompute from.
+In SQL, on InfluxDB 3:
+
+```sql
+SELECT time, effective, state
+FROM clearometer_forecast
+WHERE profile_name = 'Home'
+  AND fetched = (SELECT max(fetched) FROM clearometer_forecast WHERE profile_name = 'Home')
+ORDER BY time
+```
+
+Clear periods as a Grafana annotation query, in InfluxQL:
+
+```sql
+SELECT "text", "timeEnd" FROM "events" WHERE $timeFilter AND "name" = 'clearometer_clear_period'
+```
+
+The recorded history is sent as it changes: hours that finish, or get their forecast label, after
+N.I.N.A. starts go out on their own, and **Export history** sends the rest. A Clear period still
+open when N.I.N.A. closes is not written, since it has no end yet.
+
 ## Options
 
 All settings live under **Plugins → Clear-O-Meter** and are stored **per N.I.N.A. profile**, so
@@ -171,6 +222,7 @@ two sites in two profiles keep their own thresholds, their own calibration and t
 | **Forecast (Open-Meteo)** | Model, cloud metric, max cloud cover, max precipitation probability, overcast threshold, minimum clear hours, chart length |
 | **Dark time** | Which twilight counts as dark — civil, nautical or astronomical |
 | **Notifications** | On/off, Discord and its webhook URL (stored encrypted for your Windows user), reporting interval |
+| **InfluxDB** | On/off, server URL, token (stored encrypted for your Windows user), organization, bucket, events measurement, live-sky interval, and the Test and Export history buttons |
 | **Live sky** | Source (none, cloud cover, sky temperature), weather-device auto-connect, the manual clear/overcast temperatures, calibration on or off, and the agreement count |
 
 Recorded sky history is kept as CSV, per profile, in N.I.N.A.'s application data folder under
@@ -203,10 +255,11 @@ deliberately a warning and not silence, so you notice you are still running the 
 dotnet test ClearOMeter.sln -c Release
 ```
 
-235 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
-the charts, the reports and every sequencer instruction. Several fixtures run against recorded sky
-history in `ClearOMeter.Tests/Data/`, including a four-month and a multi-year set, so the
-calibration is judged against real readings rather than only synthetic ones.
+306 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
+the charts, the reports, the Discord and InfluxDB output and every sequencer instruction. Several
+fixtures run against recorded sky history in `ClearOMeter.Tests/Data/`, including a four-month and
+a multi-year set, so the calibration is judged against real readings rather than only synthetic
+ones.
 
 ## License
 

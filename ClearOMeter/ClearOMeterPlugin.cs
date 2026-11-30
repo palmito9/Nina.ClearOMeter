@@ -4,6 +4,7 @@ using NINA.Core.Utility;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Plugin.ClearOMeter.Settings;
 using NINA.Plugin.ClearOMeter.Forecast;
+using NINA.Plugin.ClearOMeter.Influx;
 using NINA.Plugin.ClearOMeter.Notifications;
 using NINA.Plugin.ClearOMeter.Sky;
 using NINA.Plugin.Interfaces;
@@ -40,17 +41,21 @@ namespace NINA.Plugin.ClearOMeter {
             runtime.SkyState.PropertyChanged += SkyState_PropertyChanged;
             runtime.Settings.PropertyChanged += Settings_PropertyChanged;
             runtime.Forecast.FetchingChanged += Forecast_FetchingChanged;
+            runtime.Influx.StatusChanged += Influx_StatusChanged;
 
             RefreshCommand = new GalaSoft.MvvmLight.Command.RelayCommand(async () => await Refresh());
             RecalibrateCommand = new GalaSoft.MvvmLight.Command.RelayCommand(async () => await Recalibrate());
             ResetHistoryCommand = new GalaSoft.MvvmLight.Command.RelayCommand(ResetHistory);
             SendTestNotificationCommand = new GalaSoft.MvvmLight.Command.RelayCommand(async () => await SendTestNotification());
+            TestInfluxCommand = new GalaSoft.MvvmLight.Command.RelayCommand(async () => await TestInflux());
+            ExportInfluxHistoryCommand = new GalaSoft.MvvmLight.Command.RelayCommand(async () => await ExportInfluxHistory());
         }
 
         public override Task Teardown() {
             runtime.SkyState.PropertyChanged -= SkyState_PropertyChanged;
             runtime.Settings.PropertyChanged -= Settings_PropertyChanged;
             runtime.Forecast.FetchingChanged -= Forecast_FetchingChanged;
+            runtime.Influx.StatusChanged -= Influx_StatusChanged;
             ClearOMeterRuntime.Shutdown();
             return base.Teardown();
         }
@@ -194,6 +199,54 @@ namespace NINA.Plugin.ClearOMeter {
             RaiseStatusChanged();
         }
 
+        public ICommand TestInfluxCommand { get; }
+
+        public string InfluxStatus {
+            get {
+                if (!Settings.InfluxEnabled) {
+                    return "Off";
+                }
+                if (InfluxConnection.From(Settings) == null) {
+                    return "Needs an http(s) URL and a bucket";
+                }
+                return runtime.Influx.Status;
+            }
+        }
+
+        private async Task TestInflux() {
+            if (InfluxConnection.From(Settings) == null) {
+                MyMessageBox.Show("Enable InfluxDB output and set its URL and bucket first.", "Clear-O-Meter", MessageBoxButton.OK, MessageBoxResult.OK);
+                return;
+            }
+            var measurement = Settings.InfluxEventsMeasurement;
+            var line = InfluxPoints.Connected(measurement, Settings.ProfileName, Environment.MachineName, DateTime.UtcNow);
+            var result = await runtime.Influx.WriteNow(new[] { line }, CancellationToken.None);
+            MyMessageBox.Show(result.Ok
+                    ? $"Written: a \"Clear-O-Meter connected\" annotation in '{measurement}'."
+                    : $"Not written - {result.Error}",
+                "Clear-O-Meter", MessageBoxButton.OK, MessageBoxResult.OK);
+            RaisePropertyChanged(nameof(InfluxStatus));
+        }
+
+        public ICommand ExportInfluxHistoryCommand { get; }
+
+        private async Task ExportInfluxHistory() {
+            if (InfluxConnection.From(Settings) == null) {
+                MyMessageBox.Show("Enable InfluxDB output and set its URL and bucket first.", "Clear-O-Meter", MessageBoxButton.OK, MessageBoxResult.OK);
+                return;
+            }
+            var (hours, result) = await runtime.InfluxExporter.ExportHistory(CancellationToken.None);
+            MyMessageBox.Show(result.Ok
+                    ? string.Format(CultureInfo.InvariantCulture, "Written: {0} recorded hours and the current calibration.", hours)
+                    : $"Stopped - {result.Error}",
+                "Clear-O-Meter", MessageBoxButton.OK, MessageBoxResult.OK);
+            RaisePropertyChanged(nameof(InfluxStatus));
+        }
+
+        private void Influx_StatusChanged(object sender, EventArgs e) {
+            RaisePropertyChanged(nameof(InfluxStatus));
+        }
+
         public string SiteText {
             get {
                 var site = Settings.Site;
@@ -324,6 +377,7 @@ namespace NINA.Plugin.ClearOMeter {
             RaisePropertyChanged(nameof(CloudCoverNoteVisibility));
             RaisePropertyChanged(nameof(NotificationPreview));
             RaisePropertyChanged(nameof(NotificationStatus));
+            RaisePropertyChanged(nameof(InfluxStatus));
 
             // Thresholds, metric, site and twilight all change what the chart draws, so redraw it now rather than
             // leaving the page showing the previous settings until the next evaluation tick.

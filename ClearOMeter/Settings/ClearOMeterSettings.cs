@@ -33,6 +33,8 @@ namespace NINA.Plugin.ClearOMeter.Settings {
 
         public Guid ProfileId => profileService.ActiveProfile.Id;
 
+        public string ProfileName => profileService.ActiveProfile.Name;
+
         // N.I.N.A. polls weather devices at this rate and pushes each reading to consumers, so it is also the rate at
         // which this plugin can see anything new: sampling, evaluation and the live chart all follow it.
         public TimeSpan DevicePollingInterval {
@@ -194,6 +196,60 @@ namespace NINA.Plugin.ClearOMeter.Settings {
             get => Secret.Unprotect(accessor.GetValueString(nameof(DiscordWebhookUrl), string.Empty));
             set {
                 accessor.SetValueString(nameof(DiscordWebhookUrl), Secret.Protect(value?.Trim()));
+                RaisePropertyChanged();
+            }
+        }
+
+        public bool InfluxEnabled {
+            get => accessor.GetValueBoolean(nameof(InfluxEnabled), false);
+            set {
+                accessor.SetValueBoolean(nameof(InfluxEnabled), value);
+                RaisePropertyChanged();
+            }
+        }
+
+        public string InfluxUrl {
+            get => accessor.GetValueString(nameof(InfluxUrl), string.Empty);
+            set {
+                accessor.SetValueString(nameof(InfluxUrl), value?.Trim() ?? string.Empty);
+                RaisePropertyChanged();
+            }
+        }
+
+        public string InfluxOrg {
+            get => accessor.GetValueString(nameof(InfluxOrg), string.Empty);
+            set {
+                accessor.SetValueString(nameof(InfluxOrg), value?.Trim() ?? string.Empty);
+                RaisePropertyChanged();
+            }
+        }
+
+        public string InfluxBucket {
+            get => accessor.GetValueString(nameof(InfluxBucket), string.Empty);
+            set {
+                accessor.SetValueString(nameof(InfluxBucket), value?.Trim() ?? string.Empty);
+                RaisePropertyChanged();
+            }
+        }
+
+        public string InfluxToken {
+            get => Secret.Unprotect(accessor.GetValueString(nameof(InfluxToken), string.Empty));
+            set {
+                accessor.SetValueString(nameof(InfluxToken), Secret.Protect(value?.Trim()));
+                RaisePropertyChanged();
+            }
+        }
+
+        public int InfluxLiveIntervalSeconds {
+            get => accessor.GetValueInt32(nameof(InfluxLiveIntervalSeconds), 60);
+            set => SetInt32(value);
+        }
+
+        public string InfluxEventsMeasurement {
+            get => accessor.GetValueString(nameof(InfluxEventsMeasurement), Influx.InfluxPoints.DefaultEventsMeasurement);
+            set {
+                accessor.SetValueString(nameof(InfluxEventsMeasurement),
+                    string.IsNullOrWhiteSpace(value) ? Influx.InfluxPoints.DefaultEventsMeasurement : value.Trim());
                 RaisePropertyChanged();
             }
         }

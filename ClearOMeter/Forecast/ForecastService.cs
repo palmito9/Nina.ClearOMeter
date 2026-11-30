@@ -93,7 +93,7 @@ namespace NINA.Plugin.ClearOMeter.Forecast {
             }
         }
 
-        private static bool SameSite(ForecastSnapshot snapshot, SiteLocation site) {
+        public static bool SameSite(ForecastSnapshot snapshot, SiteLocation site) {
             return Math.Abs(snapshot.Latitude - site.Latitude) < 1e-4 && Math.Abs(snapshot.Longitude - site.Longitude) < 1e-4;
         }
     }

@@ -62,7 +62,11 @@ Notifications go to a Discord channel through a webhook you set in the options.
 
 ## Panels
 
-**Clear-O-Meter Forecast** shows the forecast for the night with the dark hours and the clear stretches. **Clear-O-Meter Live** shows the last readings against the clear, cloudy and overcast zones.")]
+**Clear-O-Meter Forecast** shows the forecast for the night with the dark hours and the clear stretches. **Clear-O-Meter Live** shows the last readings against the clear, cloudy and overcast zones.
+
+## InfluxDB
+
+Optionally writes the forecast, the sky verdict, the hourly history and the calibration to InfluxDB for Grafana, next to the raw weather the InfluxDB Exporter plugin writes.")]
 
 [assembly: ComVisible(false)]
 [assembly: AssemblyConfiguration("")]

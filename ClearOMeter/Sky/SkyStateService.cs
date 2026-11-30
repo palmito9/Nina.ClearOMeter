@@ -11,6 +11,9 @@ using System.Threading.Tasks;
 
 namespace NINA.Plugin.ClearOMeter.Sky {
 
+    public sealed record SkyEvaluation(DateTime Utc, SkyState Previous, SkyState State, SkyState ForecastState,
+        double LivePercent, double SkyTemperature, double Ambient, double Humidity, string Issue, string Reason);
+
     public class SkyStateService : BaseINPC, IDisposable {
         public static readonly TimeSpan EvaluationInterval = TimeSpan.FromSeconds(10);
         public static readonly TimeSpan NearTermHorizon = TimeSpan.FromHours(2);
@@ -48,6 +51,8 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         public double LiveHumidity { get; private set; } = double.NaN;
         public string LiveIssue { get; private set; }
         public DateTime LastEvaluationUtc { get; private set; } = DateTime.MinValue;
+
+        public event EventHandler<SkyEvaluation> Evaluated;
         public SkyCalibrationResult Calibration => calibration;
 
         // Hold-out check of the current calibration; recomputed whenever the history or the fit changes.
@@ -183,6 +188,8 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                     Logger.Info($"Clear-O-Meter: sky state {previous} -> {State} ({LastReason})");
                 }
                 RaisePropertyChanged(string.Empty);
+                Evaluated?.Invoke(this, new SkyEvaluation(now, previous, State, ForecastState,
+                    LivePercent, LiveSkyTemperature, LiveAmbient, LiveHumidity, LiveIssue, LastReason));
             } finally {
                 evaluationGate.Release();
             }

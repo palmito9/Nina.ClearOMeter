@@ -2,6 +2,7 @@ using NINA.Core.Utility;
 using NINA.Equipment.Interfaces.Mediator;
 using NINA.Plugin.ClearOMeter.DarkTime;
 using NINA.Plugin.ClearOMeter.Forecast;
+using NINA.Plugin.ClearOMeter.Influx;
 using NINA.Plugin.ClearOMeter.Notifications;
 using NINA.Plugin.ClearOMeter.Settings;
 using NINA.Plugin.ClearOMeter.Sky;
@@ -34,6 +35,8 @@ namespace NINA.Plugin.ClearOMeter {
             LiveSky.SampleAdded += Recorder.OnSample;
             SkyState = new SkyStateService(Settings, Forecast, LiveSky, Recorder);
             Notifier = new DiscordWebhookNotifier(() => Settings.DiscordWebhookUrl);
+            Influx = new InfluxWriter(() => InfluxConnection.From(Settings));
+            InfluxExporter = new InfluxExporter(Settings, Forecast, SkyState, Recorder, Influx);
 
             if (Settings.AutoConnectWeatherDevice) {
                 _ = AutoConnectOnce(weatherDataMediator);
@@ -107,6 +110,8 @@ namespace NINA.Plugin.ClearOMeter {
         public SkyHistoryRecorder Recorder { get; }
         public SkyStateService SkyState { get; }
         public DiscordWebhookNotifier Notifier { get; }
+        public InfluxWriter Influx { get; }
+        public InfluxExporter InfluxExporter { get; }
 
         public ForecastModel ActiveModel => ForecastModels.Resolve(Settings.ForecastModelId, Settings.Site);
 
@@ -316,6 +321,8 @@ namespace NINA.Plugin.ClearOMeter {
             SkyState.Dispose();
             LiveSky.SampleAdded -= Recorder.OnSample;
             LiveSky.Dispose();
+            InfluxExporter.Dispose();
+            Influx.Dispose();
         }
     }
 }
