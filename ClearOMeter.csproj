@@ -13,10 +13,6 @@
     <Compile Remove="ClearOMeter.Tests\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Embedded so the plugin list shows the logo on any machine, through the pack URI in AssemblyInfo. -->
-    <Resource Include="images\ClearOMeter.png" />
-  </ItemGroup>
-  <ItemGroup>
     <PackageReference Include="NINA.Plugin" Version="3.2.0.9001" />
     <!-- Same versions N.I.N.A. 3.2 itself ships, so the plugin binds to the assemblies already in its folder. -->
     <PackageReference Include="OxyPlot.Wpf" Version="2.2.0" />
