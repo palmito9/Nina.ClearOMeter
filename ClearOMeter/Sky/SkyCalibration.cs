@@ -31,6 +31,10 @@ namespace NINA.Plugin.ClearOMeter.Sky {
 
         double ToPercent(double skyTemperature, SkyContext context);
 
+        (double ClearTo, double OvercastFrom) Boundaries(SkyContext context);
+
+        double Excess(double skyTemperature, SkyContext context);
+
         string Description { get; }
     }
 
@@ -53,6 +57,11 @@ namespace NINA.Plugin.ClearOMeter.Sky {
 
         // Thresholds the user typed are the thresholds the user meant, whatever the sun and the air are doing.
         public double ToPercent(double skyTemperature, SkyContext context) => ToPercent(skyTemperature);
+
+        public (double ClearTo, double OvercastFrom) Boundaries(SkyContext context) =>
+            OvercastAt <= ClearAt ? (double.NaN, double.NaN) : (ClearAt, OvercastAt);
+
+        public double Excess(double skyTemperature, SkyContext context) => double.NaN;
 
         public string Description => string.Format(CultureInfo.InvariantCulture, "Manual: clear at {0:0.0}°, overcast at {1:0.0}°", ClearAt, OvercastAt);
     }
@@ -153,6 +162,17 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             return Math.Clamp(100d * excess / span, 0d, 100d);
         }
 
+        public (double ClearTo, double OvercastFrom) Boundaries(SkyContext context) {
+            var clear = IsValid ? ClearBaseline(context) : double.NaN;
+            var fit = FitFor(SkyCalibration.BandFor(context.SunAltitude));
+            var span = fit != null ? fit.Span(HaveAir(context)) : OvercastIntercept - ClearIntercept;
+            if (double.IsNaN(clear) || double.IsNaN(span) || span < SkyCalibration.MinSeparation) {
+                return (double.NaN, double.NaN);
+            }
+            return (clear + SkyCalibration.ClearExcess,
+                    clear + Math.Max(SkyCalibration.MinOvercastExcess, SkyCalibration.OvercastSpanShare * span));
+        }
+
         public string Description => IsValid
             ? string.Format(CultureInfo.InvariantCulture, "Calibrated: clear at {0:0.0}°C, overcast at {1:0.0}°C ({2} clear / {3} overcast hours)",
                 ClearIntercept, OvercastIntercept, ClearSamples, OvercastSamples)
@@ -184,6 +204,10 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         public const double MaxDewPointSlope = 1.5d;
         public const double MinSeparation = 3d;
         public const int MaxSamplesPerAnchor = 500;
+
+        public const double ClearExcess = 4.5d;
+        public const double MinOvercastExcess = 8d;
+        public const double OvercastSpanShare = 0.5d;
 
         // An hour the model called clear but that was fogged in reads warm, sometimes by twenty degrees. Those
         // hours are in the clear anchors and a least-squares fit has no defence against them - on this record
@@ -247,7 +271,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 var cutoff = usable[0].HourStartUtc - AnchorWindow;
                 var recentClear = allClear.Where(r => r.HourStartUtc >= cutoff).ToList();
                 var recentOvercast = allOvercast.Where(r => r.HourStartUtc >= cutoff).ToList();
-                if (recentClear.Count >= MinAnchorSamples && recentOvercast.Count >= MinAnchorSamples) {
+                if (recentClear.Count >= SkyCalibrationResult.MinSamplesForSlope && recentOvercast.Count >= SkyCalibrationResult.MinSamplesForSlope) {
                     allClear = recentClear;
                     allOvercast = recentOvercast;
                 }

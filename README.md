@@ -100,13 +100,16 @@ Two details keep the state honest:
 
 ### Calibration
 
-Sky temperature needs a scale before it becomes a cloud percentage. Set one by hand — clear at
-−5 °C, overcast at 0 °C by default — or let Clear-O-Meter **calibrate** it for you.
+Sky temperature needs a reference before it says anything about cloud. Set one by hand — clear
+at or below −5 °C, overcast at or above 0 °C by default — or let Clear-O-Meter **calibrate** it
+for you.
 
 Every hour N.I.N.A. runs with the device connected, the readings are aggregated into one hourly
 record and later labelled with what the forecast said the cloud cover was for that hour, every
 layer of it. An hour is kept when it has enough coverage and no rain was reported. From that
-history the plugin learns what your sensor reads under a clear sky and under an overcast one.
+history the plugin learns what your sensor reads under a clear sky and under an overcast one. The
+labels weigh the layers the way the sensor sees them — low cloud in full, mid at half, high at a
+tenth — whichever metric the forecast is judged on.
 
 The fit is more careful than two thresholds:
 
@@ -116,20 +119,32 @@ The fit is more careful than two thresholds:
 - A clear sky's reading depends on how much water is in the air, so the clear baseline is fitted
   as a plane in dew point and ambient temperature rather than as a constant.
 
-Calibration is also **judged**, not just produced. The fit is recomputed on the older 70% of your
-history and then used to classify the newer 30%, which it has never seen — scoring a fit on its
-own training data would flatter it. Two numbers decide the verdict:
+A reading is then judged by how far it sits above what a clear sky reads in the air of the moment:
+up to 4.5 °C above is **Clear**, from 8 °C or half the way to an overcast sky — whichever is the
+larger — **Overcast**, and **Cloudy** in between. The limits are in degrees rather than a share of
+the way to overcast because how far a clear sky scatters around its baseline belongs to the sensor,
+while how far away overcast sits changes with the cloud and the season. Once the sky is in a state,
+a reading has to cross the limit by a further 0.5 °C to leave it, so a sky sitting right on a limit
+does not flap.
 
-- **Accuracy** — the share of held-out hours put on the right side of the clear/overcast
-  thresholds. Good at 85%, fair at 70%.
-- **Separation to noise** — how far apart the two baselines sit compared with the scatter around
-  them. A wide gap with tight scatter classifies reliably; a narrow gap buried in noise does not.
-  Good at 4, fair at 2.5.
+Calibration is also **judged**, not just produced. The check replays the newest 30% of your
+history the way the plugin lived through it: each day is read by the calibration as it stood when
+that day began, fitted only on the hours before it — scoring a fit on hours it was trained on
+would flatter it. Only night hours the forecast was confident about are scored: clear at or below
+20% on the sensor's weights, overcast at or above 80%, whatever thresholds you image by, so a
+part-cloudy hour that reads Cloudy is not counted as a miss. Two numbers decide the verdict:
 
-The verdict is reported as **Not enough data**, **Poor**, **Fair** or **Good**, with the numbers
-behind it, and a calibration chart showing the anchors, the baselines and the hours the fit did
-not use. Producing a mapping needs far fewer anchors than calling one good: the two questions —
-*can it fit* and *is it worth trusting yet* — get two separate bars.
+- **Accuracy** — the share of those hours the live rule reads as the forecast did: Clear, or
+  Overcast. Good at 85%, fair at 70%.
+- **Separation to noise** — how far above clear an overcast sky sits, compared with how far
+  readings scatter around their own level. A wide gap with tight scatter classifies reliably; a
+  narrow gap buried in noise does not. Good at 4, fair at 2.5.
+
+The verdict is reported as **Not enough data**, **Poor**, **Fair** or **Good** next to a
+calibration chart showing the anchors, the baselines and the hours the fit did not use; the
+numbers behind it go to InfluxDB with the calibration. Producing a mapping needs far fewer anchors
+than calling one good: the two questions — *can it fit* and *is it worth trusting yet* — get two
+separate bars.
 
 ## Sequencer
 
@@ -180,7 +195,7 @@ annotation, and **Export history** sends every recorded hour and the current cal
 | Measurement | One point per | Tags | Fields |
 |---|---|---|---|
 | `clearometer_forecast` | Forecast hour, at its start | `profile_name`, `model` | `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `precip`, `effective`, `state`, `metric`, `fetched` |
-| `clearometer_sky` | Live-sky evaluation: every 60 s by default, and at once on a change | `profile_name`, `host_name` | `state`, `percent`, `sky_temp`, `ambient`, `humidity`, `forecast_state`, `source`, `issue` |
+| `clearometer_sky` | Live-sky evaluation: every 60 s by default, and at once on a change | `profile_name`, `host_name` | `state`, `percent` (device cloud cover), `excess` (degrees above a clear sky, when calibrated), `sky_temp`, `ambient`, `humidity`, `forecast_state`, `source`, `issue` |
 | `clearometer_hour` | Recorded hour, at its start | `profile_name`, `host_name` | `sky_temp`, `ambient`, `humidity`, `samples`, `sun_altitude`, `night`, `model`, `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `model_cloud`, `labelled` |
 | `clearometer_calibration` | Change in the fit | `profile_name`, `host_name` | `valid`, `status`, `clear_samples`, `overcast_samples`, `clear_baseline`, `overcast_baseline`, `night_clear`, `night_overcast`, `night_excess` and the same for `twilight`, `low_sun` and `high_sun`, `verdict`, `accuracy`, `tested_hours`, `separation`, `separation_to_noise`, `clear_spread`, `overcast_spread` |
 | `events` | Sky-state change (`name` is `clearometer_sky_state`) or Clear period (`clearometer_clear_period`) | `name`, `profile_name`, `host_name` | `title`, `text`, and `timeEnd` in milliseconds for a period |
@@ -255,7 +270,7 @@ deliberately a warning and not silence, so you notice you are still running the 
 dotnet test ClearOMeter.sln -c Release
 ```
 
-306 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
+325 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
 the charts, the reports, the Discord and InfluxDB output and every sequencer instruction. Several
 fixtures run against recorded sky history in `ClearOMeter.Tests/Data/`, including a four-month and
 a multi-year set, so the calibration is judged against real readings rather than only synthetic

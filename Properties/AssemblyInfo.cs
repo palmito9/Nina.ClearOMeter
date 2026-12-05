@@ -48,7 +48,7 @@ A model gives a total cloud cover and three layers (low, mid, high). **Cloud cov
 
 Your weather device, connected in N.I.N.A.'s equipment tab (an AAG CloudWatcher for example), reads the sky. Choose to judge on its **sky temperature** or on its own **cloud cover**. The live state is only ever Clear, Cloudy or Overcast, and comes from the device alone: the forecast never overrides what the sky is doing.
 
-Sky temperature needs a scale to become a cloud percentage. Set one by hand, or let Clear-O-Meter **calibrate** it: every hour N.I.N.A. runs with the device connected, it stores the reading next to what the forecast said for that hour, and learns what your sensor reads under a clear and an overcast sky.
+Sky temperature is judged against what a clear sky reads. Set the clear and overcast temperatures by hand, or let Clear-O-Meter **calibrate**: every hour N.I.N.A. runs with the device connected, it stores the reading next to what the forecast said for that hour, learns what your sensor reads under a clear sky in any air, and judges each reading by how far above that it sits.
 
 ## Sequencer
 

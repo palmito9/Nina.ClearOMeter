@@ -136,7 +136,7 @@ namespace ClearOMeter.Tests {
         private static readonly TimeSpan Interval = TimeSpan.FromSeconds(60);
 
         private static SkyEvaluation Evaluation(DateTime utc, SkyState previous, SkyState state) {
-            return new SkyEvaluation(utc, previous, state, SkyState.Cloudy, 12.5, -18.2, 4.5, 71, null, "live 12% -> " + state);
+            return new SkyEvaluation(utc, previous, state, SkyState.Cloudy, double.NaN, 1.2, -18.2, 4.5, 71, null, "live 1.2° above clear -> " + state);
         }
 
         private static IReadOnlyList<string> Next(SkyExport export, DateTime utc, SkyState previous, SkyState state) {
@@ -146,13 +146,20 @@ namespace ClearOMeter.Tests {
         [Test]
         public void Sky_WritesTheVerdictAndWhatItWasDecidedOn() {
             Assert.That(InfluxPoints.Sky(Evaluation(At, SkyState.Unknown, SkyState.Clear), "SkyTemperature", "Home", "OBS"),
-                Is.EqualTo("clearometer_sky,host_name=OBS,profile_name=Home state=\"Clear\",percent=12.5,sky_temp=-18.2,ambient=4.5,humidity=71,forecast_state=\"Cloudy\",source=\"SkyTemperature\" 1796072400000"));
+                Is.EqualTo("clearometer_sky,host_name=OBS,profile_name=Home state=\"Clear\",excess=1.2,sky_temp=-18.2,ambient=4.5,humidity=71,forecast_state=\"Cloudy\",source=\"SkyTemperature\" 1796072400000"));
+        }
+
+        [Test]
+        public void Sky_FromDeviceCloudCoverWritesThePercentInstead() {
+            var cover = new SkyEvaluation(At, SkyState.Unknown, SkyState.Cloudy, SkyState.Cloudy, 50, double.NaN, -18.2, 4.5, 71, null, "live 50% -> Cloudy");
+            Assert.That(InfluxPoints.Sky(cover, "CloudCover", "Home", "OBS"),
+                Is.EqualTo("clearometer_sky,host_name=OBS,profile_name=Home state=\"Cloudy\",percent=50,sky_temp=-18.2,ambient=4.5,humidity=71,forecast_state=\"Cloudy\",source=\"CloudCover\" 1796072400000"));
         }
 
         [Test]
         public void Sky_WithoutAReadingKeepsTheStateAndTheIssue() {
             var blind = new SkyEvaluation(At, SkyState.Unknown, SkyState.Unknown, SkyState.Cloudy,
-                double.NaN, double.NaN, double.NaN, double.NaN, "no weather device connected", "no weather device connected");
+                double.NaN, double.NaN, double.NaN, double.NaN, double.NaN, "no weather device connected", "no weather device connected");
             Assert.That(InfluxPoints.Sky(blind, "SkyTemperature", "Home", "OBS"),
                 Is.EqualTo("clearometer_sky,host_name=OBS,profile_name=Home state=\"Unknown\",forecast_state=\"Cloudy\",source=\"SkyTemperature\",issue=\"no weather device connected\" 1796072400000"));
         }
@@ -160,7 +167,7 @@ namespace ClearOMeter.Tests {
         [Test]
         public void StateChanged_IsAnAnnotationWithTheReason() {
             Assert.That(InfluxPoints.SkyStateChanged("events", Evaluation(At, SkyState.Unknown, SkyState.Clear), "Home", "OBS"),
-                Is.EqualTo("events,host_name=OBS,name=clearometer_sky_state,profile_name=Home title=\"Sky Clear\",text=\"Sky Unknown → Clear (live 12% -> Clear)\" 1796072400000"));
+                Is.EqualTo("events,host_name=OBS,name=clearometer_sky_state,profile_name=Home title=\"Sky Clear\",text=\"Sky Unknown → Clear (live 1.2° above clear -> Clear)\" 1796072400000"));
         }
 
         [Test]

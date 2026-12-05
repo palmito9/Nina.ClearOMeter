@@ -49,8 +49,8 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             Add(model, OvercastAnchorsTag, OvercastPoint, marker,
                 labelled.Where(r => r.ModelCloudCover.Value >= overcastThreshold));
 
-            // The fit itself: the two levels a reading is read as falling between, in the same degrees as the
-            // points. These do follow the metric, because they are what the metric's own anchors read.
+            // The fit itself: what its clear and overcast anchors read, in the same degrees as the points. The anchors
+            // are labelled with BaselineMetric, so these lines stay put when the metric colouring the points changes.
             if (calibrated) {
                 Line(model, ClearBaselineTag, calibration.ClearBaseline(), ClearPoint, "clear");
                 Line(model, OvercastBaselineTag, calibration.OvercastBaseline(), OvercastPoint, "overcast");
@@ -59,7 +59,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             return model;
         }
 
-        // Axes, margins and colours, shared by both panels so they line up under one another.
+        // Axes, margins and colours.
         private static PlotModel Frame(ForecastChartColors colors, Func<double, string> degrees) {
             var model = new PlotModel {
                 Background = OxyColors.Transparent,
@@ -99,111 +99,10 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             return model;
         }
 
-        // The anchors the excess panel always measures against, whichever metric is being displayed. It has to be
-        // fixed: fitting it on the selected metric made every point jump when the combo changed, which is the one
-        // thing a measurement must never do. These are the weights the sensor was measured to respond to.
+        // The cloud number the calibration's anchors are labelled with, whichever metric is being displayed. It has to
+        // be fixed: fitting on the selected metric made the fit move when the combo changed, which a measurement must
+        // never do. These are the weights the sensor was measured to respond to.
         public const CloudCoverMetric BaselineMetric = CloudCoverMetric.LowHalfMidTenthHigh;
-
-        // The same hours, drawn as degrees above what a clear sky reads in the air of that hour.
-        //
-        // The raw panel is honest but unreadable: a clear sky reads near -25 on a dry winter night and -12 on a
-        // damp summer one, so three years of hours make a band some 30 degC thick whatever the sky was doing.
-        // Against its own baseline a clear hour sits on zero in any season, at any sun altitude, in any state the
-        // sensor has been in - which is what makes the two classes visibly separate rather than smeared.
-        //
-        // Every point keeps the baseline of its own month. One fit describes the last few weeks, and judging a
-        // 2024 hour by it would put the sensor's drift and half a year of season back into the picture.
-        public static PlotModel BuildExcess(IEnumerable<SkyHistoryRecord> records, CloudCoverMetric metric,
-                double clearThreshold, double overcastThreshold, SkyCalibrationResult calibration,
-                ForecastChartColors colors) {
-            var model = Frame(colors, value => string.Format(CultureInfo.InvariantCulture, "{0:+0;-0;0} °C", value));
-            var all = records.ToList();
-            var labelled = all
-                .Select(r => r.WithMetric(metric))
-                .Where(r => r.ModelCloudCover.HasValue && !double.IsNaN(r.Sky))
-                .ToList();
-            if (calibration == null || !calibration.IsValid || labelled.Count == 0) {
-                return model;
-            }
-
-            var anchors = all
-                .Select(r => r.WithMetric(BaselineMetric))
-                .Where(r => r.ModelCloudCover.HasValue && !double.IsNaN(r.Sky))
-                .ToList();
-            var local = LocalFits(anchors, clearThreshold, overcastThreshold, calibration);
-            var marker = MarkerFor(labelled.Count);
-
-            AddExcess(model, MiddlingTag, OxyColor.FromAColor(90, colors.Secondary), marker with { Size = marker.Size * 0.85 },
-                labelled.Where(r => r.ModelCloudCover.Value > clearThreshold && r.ModelCloudCover.Value < overcastThreshold), local);
-            AddExcess(model, ClearAnchorsTag, ClearPoint, marker,
-                labelled.Where(r => r.ModelCloudCover.Value <= clearThreshold), local);
-            AddExcess(model, OvercastAnchorsTag, OvercastPoint, marker,
-                labelled.Where(r => r.ModelCloudCover.Value >= overcastThreshold), local);
-
-            // Clear is zero by construction - that is what the baseline is. Overcast is where the hours THIS
-            // metric calls overcast actually landed, read off the points that were drawn, so the line answers the
-            // combo while the points stay put.
-            Line(model, ClearBaselineTag, 0d, ClearPoint, "clear");
-            var overcastPoints = Series(model, OvercastAnchorsTag);
-            if (overcastPoints != null && overcastPoints.Points.Count > 0) {
-                Line(model, OvercastBaselineTag,
-                    SkyCalibration.Median(overcastPoints.Points.Select(pt => pt.Y).ToList()), OvercastPoint, "overcast");
-            }
-            return model;
-        }
-
-        // What the calibration would have said at the time, one fit per month of the record.
-        public static IReadOnlyDictionary<DateTime, SkyCalibrationResult> LocalFits(
-                IReadOnlyList<SkyHistoryRecord> anchors, double clearThreshold, double overcastThreshold,
-                SkyCalibrationResult current) {
-            var fits = new Dictionary<DateTime, SkyCalibrationResult>();
-            if (anchors.Count == 0) {
-                return fits;
-            }
-            var ordered = anchors.OrderBy(r => r.HourStartUtc).ToList();
-            var newestMonth = MonthOf(ordered[^1].HourStartUtc);
-            foreach (var month in ordered.Select(r => MonthOf(r.HourStartUtc)).Distinct()) {
-                if (month >= newestMonth) {
-                    fits[month] = current;
-                    continue;
-                }
-                var upTo = month.AddMonths(1);
-                var slice = ordered
-                    .Where(r => r.HourStartUtc < upTo && r.HourStartUtc >= upTo - SkyCalibration.AnchorWindow - TimeSpan.FromDays(30))
-                    .ToList();
-                var fit = SkyCalibration.Fit(slice, clearThreshold, overcastThreshold);
-                fits[month] = fit.IsValid ? fit : current;
-            }
-            return fits;
-        }
-
-        public static DateTime MonthOf(DateTime utc) => new DateTime(utc.Year, utc.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-
-        private static void AddExcess(PlotModel model, string tag, OxyColor colour, Marker marker,
-                IEnumerable<SkyHistoryRecord> records, IReadOnlyDictionary<DateTime, SkyCalibrationResult> local) {
-            var filled = marker.Type == MarkerType.Circle;
-            var ink = marker.Alpha == 255 ? colour : OxyColor.FromAColor(marker.Alpha, colour);
-            var series = new ScatterSeries {
-                Tag = tag,
-                MarkerType = marker.Type,
-                MarkerSize = marker.Size,
-                MarkerFill = filled ? ink : OxyColors.Transparent,
-                MarkerStroke = filled ? OxyColors.Transparent : ink,
-                MarkerStrokeThickness = marker.Stroke,
-                TrackerFormatString = "{4:+0.0;-0.0} °C above clear at {2:0}% forecast cloud"
-            };
-            foreach (var record in records) {
-                if (!local.TryGetValue(MonthOf(record.HourStartUtc), out var fit)) {
-                    continue;
-                }
-                var y = fit.Excess(record.Sky, SkyContext.From(record));
-                if (double.IsNaN(y)) {
-                    continue;
-                }
-                series.Points.Add(new ScatterPoint(record.ModelCloudCover.Value, y));
-            }
-            model.Series.Add(series);
-        }
 
         public sealed record Marker(MarkerType Type, double Size, double Stroke, byte Alpha = 255);
 
@@ -242,10 +141,6 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 series.Points.Add(new ScatterPoint(record.ModelCloudCover.Value, record.Sky));
             }
             model.Series.Add(series);
-        }
-
-        private static ScatterSeries Series(PlotModel model, string tag) {
-            return model.Series.OfType<ScatterSeries>().FirstOrDefault(s => (string)s.Tag == tag);
         }
 
         private static void Line(PlotModel model, string tag, double sky, OxyColor colour, string text) {

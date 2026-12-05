@@ -209,14 +209,13 @@ namespace NINA.Plugin.ClearOMeter {
         // reading them off the manual pair drew a reading the plugin was calling cloudy in the colour of a clear one.
         public (double clearAt, double overcastAt) SkyDegreeThresholds() {
             return DegreeThresholdsFor(SkyState.Calibration, Settings.UseSkyCalibration,
-                Settings.ManualSkyClearAt, Settings.ManualSkyOvercastAt);
+                Settings.ManualSkyClearAt, Settings.ManualSkyOvercastAt, SkyState.CurrentContext());
         }
 
         public static (double clearAt, double overcastAt) DegreeThresholdsFor(SkyCalibrationResult calibration,
-                bool useCalibration, double manualClear, double manualOvercast) {
+                bool useCalibration, double manualClear, double manualOvercast, SkyContext context) {
             if (useCalibration && calibration != null && calibration.IsValid) {
-                var clear = calibration.ClearBaseline();
-                var overcast = calibration.OvercastBaseline();
+                var (clear, overcast) = calibration.Boundaries(context);
                 if (!double.IsNaN(clear) && !double.IsNaN(overcast) && overcast > clear) {
                     return (clear, overcast);
                 }
@@ -227,13 +226,6 @@ namespace NINA.Plugin.ClearOMeter {
         // What the calibration has to work with: every recorded hour, the model's cloud cover against the reading.
         public PlotModel BuildCalibrationScatter() {
             return CalibrationChart.Build(Recorder.Store.Snapshot(), Settings.CloudMetric,
-                Settings.MaxCloudCoverPercent, Settings.OvercastCloudCoverPercent, SkyState.Calibration, ChartColors);
-        }
-
-        // The same hours as degrees above a clear sky, where the seasons and the sensor's own drift have been
-        // taken out and the two classes separate instead of smearing.
-        public PlotModel BuildExcessScatter() {
-            return CalibrationChart.BuildExcess(Recorder.Store.Snapshot(), Settings.CloudMetric,
                 Settings.MaxCloudCoverPercent, Settings.OvercastCloudCoverPercent, SkyState.Calibration, ChartColors);
         }
 

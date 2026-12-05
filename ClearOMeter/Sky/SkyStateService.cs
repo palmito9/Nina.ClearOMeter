@@ -12,7 +12,7 @@ using System.Threading.Tasks;
 namespace NINA.Plugin.ClearOMeter.Sky {
 
     public sealed record SkyEvaluation(DateTime Utc, SkyState Previous, SkyState State, SkyState ForecastState,
-        double LivePercent, double SkyTemperature, double Ambient, double Humidity, string Issue, string Reason);
+        double LivePercent, double LiveExcess, double SkyTemperature, double Ambient, double Humidity, string Issue, string Reason);
 
     public class SkyStateService : BaseINPC, IDisposable {
         public static readonly TimeSpan EvaluationInterval = TimeSpan.FromSeconds(10);
@@ -44,6 +44,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         public string LastReason { get; private set; }
         public SkyState ForecastState { get; private set; } = SkyState.Unknown;
         public double LivePercent { get; private set; } = double.NaN;
+        public double LiveExcess { get; private set; } = double.NaN;
         public double LiveSkyTemperature { get; private set; } = double.NaN;
         public double LiveAmbient { get; private set; } = double.NaN;
 
@@ -73,14 +74,17 @@ namespace NINA.Plugin.ClearOMeter.Sky {
 
         public string StatusDetail {
             get {
-                var live = double.IsNaN(LivePercent) ? (LiveIssue ?? "n/a") : LivePercent.ToString("0", CultureInfo.InvariantCulture) + "%";
+                var live = LiveFigure(LivePercent, LiveExcess) ?? LiveIssue
+                    ?? (State != SkyState.Unknown && !double.IsNaN(LiveSkyTemperature) ? null : "n/a");
                 var measured = string.Empty;
                 if (!double.IsNaN(LiveSkyTemperature)) {
                     measured = string.Format(CultureInfo.InvariantCulture, " [sky {0:0.0}°C, ambient {1:0.0}°C]", LiveSkyTemperature, LiveAmbient);
                 }
                 // The forecast is named as context, and named as context: it is on the chart beside this line and
                 // worth a glance, but it decides nothing here and the wording should not suggest that it does.
-                return $"live {live}{measured} -> {State}. Forecast {ForecastState}, for reference.";
+                return live == null
+                    ? $"live{measured} -> {State}. Forecast {ForecastState}, for reference."
+                    : $"live {live}{measured} -> {State}. Forecast {ForecastState}, for reference.";
             }
         }
 
@@ -89,18 +93,27 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         // The three live numbers, in the order they are derived: what the sensor reads, what that maps to, and what
         // it means. Each is left out when there is nothing to say - a cloud-cover device reports no temperature -
         // so the state is always the last word and never the only one without reason.
-        public string LiveSummary => SummariseLive(LiveSkyTemperature, LivePercent, State);
+        public string LiveSummary => SummariseLive(LiveSkyTemperature, LivePercent, LiveExcess, State);
 
-        public static string SummariseLive(double skyTemperature, double percent, SkyState state) {
+        public static string SummariseLive(double skyTemperature, double percent, double excess, SkyState state) {
             var parts = new List<string>();
             if (!double.IsNaN(skyTemperature)) {
                 parts.Add(skyTemperature.ToString("0.0", CultureInfo.InvariantCulture) + "°C");
             }
-            if (!double.IsNaN(percent)) {
-                parts.Add(percent.ToString("0", CultureInfo.InvariantCulture) + "%");
+            var figure = LiveFigure(percent, excess);
+            if (figure != null) {
+                parts.Add(figure);
             }
             parts.Add(state.ToString());
             return string.Join(" · ", parts);
+        }
+
+        private static string LiveFigure(double percent, double excess) {
+            if (!double.IsNaN(excess)) {
+                var rounded = Math.Round(excess, 1, MidpointRounding.AwayFromZero);
+                return Math.Abs(rounded).ToString("0.0", CultureInfo.InvariantCulture) + (rounded < 0d ? "° below clear" : "° above clear");
+            }
+            return double.IsNaN(percent) ? null : percent.ToString("0", CultureInfo.InvariantCulture) + "%";
         }
 
         // Returns the debounced state; evaluates synchronously first when no evaluation happened recently (e.g. right after startup).
@@ -112,7 +125,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         }
 
         public void RecomputeCalibration() {
-            var history = SkyHistorySelection.ForCalibration(recorder.Store.Snapshot(), settings.CloudMetric);
+            var history = SkyHistorySelection.ForCalibration(recorder.Store.Snapshot(), CalibrationChart.BaselineMetric);
             calibration = SkyCalibration.Fit(history, settings.MaxCloudCoverPercent, settings.OvercastCloudCoverPercent);
             calibrationQuality = SkyCalibrationQualityCheck.Evaluate(history, settings.MaxCloudCoverPercent, settings.OvercastCloudCoverPercent);
             RaisePropertyChanged(nameof(Calibration));
@@ -120,11 +133,9 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             RaisePropertyChanged(nameof(MappingDescription));
         }
 
-        // Everything the fit is built from: which cloud number the hours are judged on, and where the two anchor
-        // classes are cut.
+        // Everything the fit is built from: where the two anchor classes are cut.
         public static bool AffectsCalibration(string propertyName) {
-            return propertyName == nameof(ClearOMeterSettings.CloudMetric)
-                || propertyName == nameof(ClearOMeterSettings.MaxCloudCoverPercent)
+            return propertyName == nameof(ClearOMeterSettings.MaxCloudCoverPercent)
                 || propertyName == nameof(ClearOMeterSettings.OvercastCloudCoverPercent);
         }
 
@@ -136,6 +147,8 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             return new ManualSkyMapping(settings.ManualSkyClearAt, settings.ManualSkyOvercastAt);
         }
 
+        public SkyContext CurrentContext() => ContextAt(DateTime.UtcNow, LiveAmbient, LiveHumidity);
+
         // Far enough ahead for the state, and never less than the charts are showing.
         private TimeSpan Horizon() {
             var charted = TimeSpan.FromDays(settings.ChartForecastDays);
@@ -143,11 +156,12 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         }
 
         // What the state was decided on, for the log and the block tooltips.
-        private static string Reason(SkyState state, double livePercent, string issue) {
-            if (double.IsNaN(livePercent)) {
-                return issue ?? "no live reading";
+        private static string Reason(SkyState state, double livePercent, double liveExcess, double skyTemperature, string issue) {
+            var figure = LiveFigure(livePercent, liveExcess);
+            if (figure == null && state != SkyState.Unknown && !double.IsNaN(skyTemperature)) {
+                figure = skyTemperature.ToString("0.0", CultureInfo.InvariantCulture) + "°C";
             }
-            return string.Format(CultureInfo.InvariantCulture, "live {0:0}% -> {1}", livePercent, state);
+            return figure == null ? issue ?? "no live reading" : $"live {figure} -> {state}";
         }
 
         public async Task Evaluate(CancellationToken token) {
@@ -162,25 +176,24 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 var snapshot = await forecastService.Get(model, settings.Site, now + Horizon(), token);
                 var forecast = ForecastEvaluator.NearTerm(snapshot, now, thresholds);
 
-                var (livePercent, discrete, issue) = ComputeLivePercent(now);
                 var reading = liveSky.GetReading(now);
                 LiveSkyTemperature = reading.Available ? reading.Sky : double.NaN;
                 LiveAmbient = reading.Available ? reading.Ambient : double.NaN;
                 LiveHumidity = reading.Available ? reading.Humidity : double.NaN;
 
-                // The state is the live reading, classified against the two percentages, and nothing else. The
-                // forecast is fetched here because this loop is what keeps the shared snapshot fresh for the charts
-                // and the forecast gates - it has no say in the state itself.
-                var live = settings.LiveSource == LiveSkySource.None
-                    ? SkyState.Unknown
-                    : SkyStateBlender.Classify(livePercent, settings.MaxCloudCoverPercent, settings.OvercastCloudCoverPercent);
+                // The state is the live reading and nothing else: a device's cloud cover against the two percentages,
+                // a sky temperature against how far it sits above a clear sky. The forecast is fetched here because
+                // this loop is what keeps the shared snapshot fresh for the charts and the forecast gates - it has no
+                // say in the state itself.
+                var previous = State;
+                var (live, livePercent, liveExcess, issue) = ComputeLive(reading, now, previous);
 
                 debouncer.RequiredAgreement = settings.RequiredAgreement;
-                var previous = State;
                 State = debouncer.Push(live);
-                LastReason = Reason(live, livePercent, issue);
+                LastReason = Reason(live, livePercent, liveExcess, LiveSkyTemperature, issue);
                 ForecastState = forecast;
                 LivePercent = livePercent;
+                LiveExcess = liveExcess;
                 LiveIssue = issue;
                 LastEvaluationUtc = now;
 
@@ -189,7 +202,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 }
                 RaisePropertyChanged(string.Empty);
                 Evaluated?.Invoke(this, new SkyEvaluation(now, previous, State, ForecastState,
-                    LivePercent, LiveSkyTemperature, LiveAmbient, LiveHumidity, LiveIssue, LastReason));
+                    LivePercent, LiveExcess, LiveSkyTemperature, LiveAmbient, LiveHumidity, LiveIssue, LastReason));
             } finally {
                 evaluationGate.Release();
             }
@@ -232,27 +245,31 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             return points;
         }
 
-        private (double percent, bool discrete, string issue) ComputeLivePercent(DateTime now) {
+        private (SkyState state, double percent, double excess, string issue) ComputeLive(LiveSkyReading reading, DateTime now, SkyState current) {
             var source = settings.LiveSource;
             if (source == LiveSkySource.None) {
-                return (double.NaN, false, null);
+                return (SkyState.Unknown, double.NaN, double.NaN, null);
             }
-            var reading = liveSky.GetReading(now);
             if (!reading.Available) {
-                return (double.NaN, false, reading.Issue);
+                return (SkyState.Unknown, double.NaN, double.NaN, reading.Issue);
             }
             if (source == LiveSkySource.CloudCover) {
                 if (double.IsNaN(reading.CloudCover)) {
-                    return (double.NaN, false, "Device reports no cloud cover");
+                    return (SkyState.Unknown, double.NaN, double.NaN, "Device reports no cloud cover");
                 }
-                var discrete = reading.CloudCover == 0d || reading.CloudCover == 50d || reading.CloudCover == 100d;
-                return (reading.CloudCover, discrete, null);
+                return (SkyStateBlender.Classify(reading.CloudCover, settings.MaxCloudCoverPercent, settings.OvercastCloudCoverPercent),
+                    reading.CloudCover, double.NaN, null);
             }
             if (double.IsNaN(reading.Sky)) {
-                return (double.NaN, false, "Device reports no sky temperature");
+                return (SkyState.Unknown, double.NaN, double.NaN, "Device reports no sky temperature");
             }
-            var percent = ActiveSkyMapping().ToPercent(reading.Sky, ContextAt(DateTime.UtcNow, reading.Ambient, reading.Humidity));
-            return (percent, false, double.IsNaN(percent) ? "Sky temperature mapping undefined" : null);
+            var mapping = ActiveSkyMapping();
+            var context = ContextAt(now, reading.Ambient, reading.Humidity);
+            var (clearTo, overcastFrom) = mapping.Boundaries(context);
+            var state = SkyStateBlender.ClassifyTemperature(reading.Sky, clearTo, overcastFrom, current);
+            return state == SkyState.Unknown
+                ? (state, double.NaN, double.NaN, "Sky temperature mapping undefined")
+                : (state, double.NaN, mapping.Excess(reading.Sky, context), null);
         }
 
         // Which baselines apply to a reading: where the sun was, and how much water was in the air. The site
@@ -315,8 +332,8 @@ namespace NINA.Plugin.ClearOMeter.Sky {
             } else if (e.PropertyName == nameof(ClearOMeterSettings.LiveSource)) {
                 debouncer.Reset();
             } else if (AffectsCalibration(e.PropertyName)) {
-                // The history keeps every layer and the anchors are chosen by the thresholds, so a change to either
-                // is a different fit on the same hours - worth doing at once rather than waiting for the button.
+                // The anchors are chosen by the thresholds, so a change to them is a different fit on the same hours -
+                // worth doing at once rather than waiting for the button.
                 RecomputeCalibration();
             }
 

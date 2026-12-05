@@ -110,21 +110,18 @@ namespace NINA.Plugin.ClearOMeter {
             }
         }
 
-        private PlotModel excessPlotModel;
-
-        public PlotModel ExcessPlotModel {
-            get => excessPlotModel;
-            private set {
-                excessPlotModel = value;
-                RaisePropertyChanged();
-            }
-        }
-
         // The sky-temperature rows only apply to that live source; with device cloud cover the live value is already
         // a percentage and is classified with the clear/overcast percentages from the forecast section.
         public Visibility SkyTemperatureVisibility => Settings.LiveSource == LiveSkySource.SkyTemperature ? Visibility.Visible : Visibility.Collapsed;
 
         public Visibility CloudCoverNoteVisibility => Settings.LiveSource == LiveSkySource.CloudCover ? Visibility.Visible : Visibility.Collapsed;
+
+        public Visibility DiagnosticsVisibility =>
+#if DEBUG
+            Visibility.Visible;
+#else
+            Visibility.Collapsed;
+#endif
 
         // Shown while a request is in flight: switching model discards the cache and refetches, which takes a moment.
         public Visibility FetchingVisibility => runtime.Forecast.IsFetching ? Visibility.Visible : Visibility.Collapsed;
@@ -142,7 +139,6 @@ namespace NINA.Plugin.ClearOMeter {
             Rebuild("forecast chart", () => runtime.BuildForecastChart(ChartPastHours, Settings.ChartForecastDays * 24),
                 model => ForecastPlotModel = model);
             Rebuild("calibration chart", () => runtime.BuildCalibrationScatter(), model => CalibrationPlotModel = model);
-            Rebuild("excess chart", () => runtime.BuildExcessScatter(), model => ExcessPlotModel = model);
         }
 
         private void Rebuild(string what, Func<PlotModel> build, Action<PlotModel> publish) {
@@ -292,9 +288,13 @@ namespace NINA.Plugin.ClearOMeter {
         public string MappingText {
             get {
                 var mapping = runtime.SkyState.MappingDescription;
-                return Settings.LiveSource == LiveSkySource.SkyTemperature
-                    ? mapping
-                    : $"{mapping} (calibration applies to the Sky temperature source; history is recorded either way)";
+                if (Settings.LiveSource != LiveSkySource.SkyTemperature) {
+                    return $"{mapping} (calibration applies to the Sky temperature source; history is recorded either way)";
+                }
+                var calibration = runtime.SkyState.Calibration;
+                return Settings.UseSkyCalibration && calibration != null && !calibration.IsValid
+                    ? $"{mapping}. Calibration not in use: {calibration.Status}"
+                    : mapping;
             }
         }
 
@@ -313,8 +313,8 @@ namespace NINA.Plugin.ClearOMeter {
         public string QualityDetail => runtime.SkyState.CalibrationQuality?.Detail ?? string.Empty;
 
         // Says why history is or is not accumulating: an hour is only stored when the device is connected and the hour
-        // gathered enough samples before it ended. Daytime hours are stored too; the calibration uses them only at
-        // ambient temperatures the nights have seen.
+        // gathered enough samples before it ended. Daytime hours are stored too; the calibration fits them apart from
+        // the nights, with the other hours at a similar sun altitude.
         public string RecordingText {
             get {
                 try {
@@ -325,7 +325,7 @@ namespace NINA.Plugin.ClearOMeter {
                     var sunAltitude = AstroUtil.GetSunAltitude(DateTime.Now, new ObserverInfo { Latitude = site.Latitude, Longitude = site.Longitude, Elevation = site.Elevation });
                     var daytime = sunAltitude >= SkyHistoryRecorder.MaxSunAltitude
                         ? string.Format(CultureInfo.InvariantCulture,
-                            ". Daytime hour (sun at {0:0.0}°): used only within the nights' ambient range", sunAltitude)
+                            ". Daytime hour (sun at {0:0.0}°): calibrated with the other hours at a similar sun altitude", sunAltitude)
                         : string.Empty;
                     return string.Format(CultureInfo.InvariantCulture,
                         "Recording: {0} samples in the current hour (needs {1} over {2:0} min, stored when the hour ends){3}",
