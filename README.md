@@ -145,6 +145,8 @@ numbers behind it go to InfluxDB with the calibration. Producing a mapping needs
 than calling one good: the two questions — *can it fit* and *is it worth trusting yet* — get two
 separate bars.
 
+![The Live sky options with sky temperature as the source, the calibration, its quality and the chart of every recorded hour](images/ClearOMeter_LiveSky.png)
+
 ## Sequencer
 
 Everything below appears in the sequencer under the **Clear-O-Meter** category.
