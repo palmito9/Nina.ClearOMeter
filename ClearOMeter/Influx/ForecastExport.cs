@@ -1,6 +1,7 @@
 using NINA.Plugin.ClearOMeter.Forecast;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NINA.Plugin.ClearOMeter.Influx {
 
@@ -20,6 +21,14 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 lastSignature = signature;
             }
             return InfluxPoints.Forecast(snapshot, thresholds, profileName, LineProtocol.UnixMilliseconds(snapshot.FetchedUtc));
+        }
+
+        public void Forget(IReadOnlyList<string> unwritten) {
+            if (unwritten.Any(line => line.StartsWith(InfluxPoints.ForecastMeasurement + ",", StringComparison.Ordinal))) {
+                lock (gate) {
+                    lastSignature = null;
+                }
+            }
         }
     }
 }

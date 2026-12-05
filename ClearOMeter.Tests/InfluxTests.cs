@@ -73,6 +73,36 @@ namespace ClearOMeter.Tests {
         }
 
         [Test]
+        public void HourExport_SendsAnUnwrittenHourAgain() {
+            var export = new HourExport();
+            var store = new object();
+            var records = new List<SkyHistoryRecord> { Labelled(At) };
+            export.Next(store, records, "Home", "OBS");
+
+            records.Add(Unlabelled(At.AddHours(1)));
+            records.Add(Unlabelled(At.AddHours(2)));
+            var sent = export.Next(store, records, "Home", "OBS");
+            export.Forget(new[] { sent[1] });
+            Assert.That(export.Next(store, records, "Home", "OBS"), Is.EqualTo(new[] { sent[1] }), "that hour only");
+        }
+
+        [Test]
+        public void HourExport_IgnoresAnUnwrittenLineThatWasSuperseded() {
+            var export = new HourExport();
+            var store = new object();
+            var records = new List<SkyHistoryRecord>();
+            export.Next(store, records, "Home", "OBS");
+
+            records.Add(Unlabelled(At));
+            var before = export.Next(store, records, "Home", "OBS");
+            records[0] = Labelled(At);
+            export.Next(store, records, "Home", "OBS");
+
+            export.Forget(before);
+            Assert.That(export.Next(store, records, "Home", "OBS"), Is.Empty);
+        }
+
+        [Test]
         public void Calibration_CarriesTheFitAndItsCheck() {
             Assert.That(InfluxPoints.Calibration(Calibration(), Quality, "Home", "OBS", At), Is.EqualTo(
                 "clearometer_calibration,host_name=OBS,profile_name=Home valid=true,status=\"Calibrated\",clear_samples=40i,overcast_samples=25i,clear_baseline=-21.5,overcast_baseline=-4,night_clear=-22,night_overcast=-4.5,night_excess=17.5,verdict=\"Good\",accuracy=0.9,tested_hours=40i,separation=17.5,separation_to_noise=5.8,clear_spread=1.5,overcast_spread=2.5 1796072400000"));
@@ -85,6 +115,18 @@ namespace ClearOMeter.Tests {
             Assert.That(export.Next(Calibration(), Quality, "Home", "OBS", At.AddHours(1)), Is.Null, "the same fit an hour later");
             Assert.That(export.Next(Calibration(41), Quality, "Home", "OBS", At.AddHours(2)), Does.EndWith(" 1796079600000"));
             Assert.That(export.Next(null, null, "Home", "OBS", At), Is.Null);
+        }
+
+        [Test]
+        public void CalibrationExport_WritesAnUnwrittenFitAgain() {
+            var export = new CalibrationExport();
+            var line = export.Next(Calibration(), Quality, "Home", "OBS", At);
+
+            export.Forget(new[] { InfluxPoints.Hour(Labelled(At), "Home", "OBS") });
+            Assert.That(export.Next(Calibration(), Quality, "Home", "OBS", At), Is.Null, "something else was not written");
+
+            export.Forget(new[] { line });
+            Assert.That(export.Next(Calibration(), Quality, "Home", "OBS", At), Is.EqualTo(line));
         }
     }
 
@@ -198,6 +240,18 @@ namespace ClearOMeter.Tests {
             var combined = new ForecastThresholds(20, 20, 80, usePrecipitationProbability: true, metric: CloudCoverMetric.CombinedLayers);
             Assert.That(export.Next(Snapshot(At), combined, "Home", Target), Has.Count.EqualTo(2), "another metric");
             Assert.That(export.Next(Snapshot(At), combined, "Home", Target + "&other"), Has.Count.EqualTo(2), "another bucket");
+        }
+
+        [Test]
+        public void Export_WritesAnUnwrittenForecastAgain() {
+            var export = new ForecastExport();
+            var lines = export.Next(Snapshot(At), Thresholds, "Home", Target);
+
+            export.Forget(new[] { "clearometer_sky,host_name=OBS state=\"Clear\" 1796072400000" });
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Is.Empty, "something else was not written");
+
+            export.Forget(lines);
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Is.EqualTo(lines));
         }
 
         [Test]
@@ -412,6 +466,44 @@ namespace ClearOMeter.Tests {
             Assert.That(writer.Queued, Is.Zero);
             Assert.That(writer.Dropped, Is.EqualTo(3));
             Assert.That(writer.Status, Does.Contain("401").And.Contain("3 dropped"));
+        }
+
+        [Test]
+        public async Task Flush_ReportsARejectedBatchAsDiscarded() {
+            var writer = Writer(new StubHandler(Answer(HttpStatusCode.Unauthorized)), Target);
+            var discarded = new List<string>();
+            writer.Discarded += (_, lines) => discarded.AddRange(lines);
+            writer.Enqueue(Lines(3));
+
+            await writer.FlushAsync(CancellationToken.None);
+            Assert.That(discarded, Is.EqualTo(Lines(3)));
+        }
+
+        [Test]
+        public async Task Flush_DiscardsNothingItWillRetry() {
+            var writer = Writer(new StubHandler(Answer(HttpStatusCode.ServiceUnavailable)), Target);
+            var discarded = new List<string>();
+            writer.Discarded += (_, lines) => discarded.AddRange(lines);
+            writer.Enqueue(Lines(3));
+
+            await writer.FlushAsync(CancellationToken.None);
+            Assert.That(discarded, Is.Empty);
+        }
+
+        [Test]
+        public async Task Flush_ReportsWhatWasQueuedWhenOutputWentOff() {
+            var handler = new StubHandler(Answer(HttpStatusCode.NoContent));
+            var current = Target;
+            var writer = new InfluxWriter(() => current, new HttpClient(handler), runLoop: false);
+            var discarded = new List<string>();
+            writer.Discarded += (_, lines) => discarded.AddRange(lines);
+            writer.Enqueue(Lines(3));
+
+            current = null;
+            await writer.FlushAsync(CancellationToken.None);
+            Assert.That(discarded, Is.EqualTo(Lines(3)));
+            Assert.That(writer.Queued, Is.Zero);
+            Assert.That(handler.Sent, Is.Empty);
         }
 
         [Test]

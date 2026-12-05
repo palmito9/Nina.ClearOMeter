@@ -1,6 +1,7 @@
 using NINA.Plugin.ClearOMeter.Sky;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace NINA.Plugin.ClearOMeter.Influx {
 
@@ -31,6 +32,18 @@ namespace NINA.Plugin.ClearOMeter.Influx {
             }
             return lines;
         }
+
+        public void Forget(IReadOnlyList<string> unwritten) {
+            var hashes = unwritten
+                .Where(line => line.StartsWith(InfluxPoints.HourMeasurement + ",", StringComparison.Ordinal))
+                .Select(line => line.GetHashCode())
+                .ToHashSet();
+            lock (gate) {
+                foreach (var hour in written.Where(entry => hashes.Contains(entry.Value)).Select(entry => entry.Key).ToList()) {
+                    written.Remove(hour);
+                }
+            }
+        }
     }
 
     public sealed class CalibrationExport {
@@ -50,6 +63,14 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 lastSignature = signature;
             }
             return line;
+        }
+
+        public void Forget(IReadOnlyList<string> unwritten) {
+            if (unwritten.Any(line => line.StartsWith(InfluxPoints.CalibrationMeasurement + ",", StringComparison.Ordinal))) {
+                lock (gate) {
+                    lastSignature = null;
+                }
+            }
         }
     }
 }

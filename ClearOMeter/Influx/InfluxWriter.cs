@@ -81,6 +81,8 @@ namespace NINA.Plugin.ClearOMeter.Influx {
 
         public event EventHandler StatusChanged;
 
+        public event EventHandler<IReadOnlyList<string>> Discarded;
+
         public int Queued {
             get {
                 lock (gate) {
@@ -152,11 +154,16 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                     List<string> batch;
                     lock (gate) {
                         if (target == null) {
+                            batch = new List<string>(queue);
                             queue.Clear();
-                            return result;
+                        } else {
+                            batch = queue.GetRange(0, Math.Min(queue.Count, MaxBatchLines));
+                            queue.RemoveRange(0, batch.Count);
                         }
-                        batch = queue.GetRange(0, Math.Min(queue.Count, MaxBatchLines));
-                        queue.RemoveRange(0, batch.Count);
+                    }
+                    if (target == null) {
+                        Discard(batch);
+                        return result;
                     }
                     if (batch.Count == 0) {
                         return result;
@@ -182,6 +189,9 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                         } else {
                             dropped += batch.Count;
                         }
+                    }
+                    if (!result.Retry) {
+                        Discard(batch);
                     }
                     return result;
                 }
@@ -249,6 +259,12 @@ namespace NINA.Plugin.ClearOMeter.Influx {
             if (excess > 0) {
                 queue.RemoveRange(0, excess);
                 dropped += excess;
+            }
+        }
+
+        private void Discard(IReadOnlyList<string> lines) {
+            if (lines.Count > 0) {
+                Discarded?.Invoke(this, lines);
             }
         }
 

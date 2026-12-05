@@ -35,6 +35,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
             skyState.PropertyChanged += SkyState_PropertyChanged;
             recorder.HistoryChanged += Recorder_HistoryChanged;
             settings.PropertyChanged += Settings_PropertyChanged;
+            writer.Discarded += Writer_Discarded;
             ExportForecast(forecast.Latest);
             ExportCalibration();
             _ = Task.Run(SeedHours);
@@ -81,6 +82,16 @@ namespace NINA.Plugin.ClearOMeter.Influx {
 
         private void Forecast_Updated(object sender, ForecastSnapshot snapshot) {
             ExportForecast(snapshot);
+        }
+
+        private void Writer_Discarded(object sender, IReadOnlyList<string> lines) {
+            try {
+                forecastExport.Forget(lines);
+                hourExport.Forget(lines);
+                calibrationExport.Forget(lines);
+            } catch (Exception ex) {
+                Logger.Error("Clear-O-Meter: noting what was not written to InfluxDB failed", ex);
+            }
         }
 
         private void Settings_PropertyChanged(object sender, PropertyChangedEventArgs e) {
@@ -150,6 +161,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
             skyState.PropertyChanged -= SkyState_PropertyChanged;
             recorder.HistoryChanged -= Recorder_HistoryChanged;
             settings.PropertyChanged -= Settings_PropertyChanged;
+            writer.Discarded -= Writer_Discarded;
         }
     }
 }
