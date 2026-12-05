@@ -36,7 +36,7 @@ using System.Runtime.Versioning;
 
 ## Will it be clear? The forecast
 
-An hourly cloud forecast for your site, from [Open-Meteo](https://open-meteo.com). By default the model is picked from your location (MeteoSwiss ICON-CH1/CH2 in and around Switzerland, the best local model elsewhere); you can choose another in the options.
+An hourly cloud forecast for your site, from [Open-Meteo](https://open-meteo.com). By default the model is picked from your location; you can choose another in the options.
 
 A model gives a total cloud cover and three layers (low, mid, high). **Cloud cover to judge on** chooses which to use. *Low and mid* ignores high, thin cirrus, which a model can report as full cover while the sky is still good for imaging.
 
