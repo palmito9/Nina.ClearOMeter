@@ -30,8 +30,8 @@ using System.Runtime.Versioning;
 [assembly: AssemblyMetadata("Tags", "Sequencer,Weather,Forecast,Clouds,Safety,Condition")]
 
 [assembly: AssemblyMetadata("FeaturedImageURL", "https://github.com/palmito9/Nina.ClearOMeter/blob/main/images/ClearOMeter.png?raw=true")]
-[assembly: AssemblyMetadata("ScreenshotURL", "")]
-[assembly: AssemblyMetadata("AltScreenshotURL", "")]
+[assembly: AssemblyMetadata("ScreenshotURL", "https://github.com/palmito9/Nina.ClearOMeter/blob/main/images/ClearOMeter_Sequencer.png?raw=true")]
+[assembly: AssemblyMetadata("AltScreenshotURL", "https://github.com/palmito9/Nina.ClearOMeter/blob/main/images/ClearOMeter_Discord.png?raw=true")]
 [assembly: AssemblyMetadata("LongDescription", @"Clear-O-Meter answers two questions for your sequence: **will it be clear tonight**, and **is it clear right now**.
 
 ## Will it be clear? The forecast
