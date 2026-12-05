@@ -54,6 +54,41 @@ namespace ClearOMeter.Tests {
             Assert.That(quality.Verdict, Is.Not.EqualTo(CalibrationVerdict.Good));
         }
 
+        private static List<SkyHistoryRecord> Hours(int hours, Func<int, double> sun) {
+            return Enumerable.Range(0, hours).Select(i => {
+                var overcast = i % 3 == 0;
+                var partCloudy = !overcast && i % 6 == 1;
+                var wobble = (((i * 7) % 5) - 2) * 0.4;
+                return new SkyHistoryRecord {
+                    HourStartUtc = Start.AddHours(i),
+                    Sky = (overcast ? -5 : partCloudy ? -15 : -25) + wobble,
+                    Ambient = 5,
+                    Humidity = 70,
+                    SunAltitude = sun(i),
+                    SampleCount = 340,
+                    ModelCloudCover = overcast ? 97 : partCloudy ? 40 : 3,
+                    LabelResolved = true
+                };
+            }).ToList();
+        }
+
+        [Test]
+        public void PartCloudyHoursUnderAGenerousClearThresholdAreNotScored() {
+            var generous = SkyCalibrationQualityCheck.Evaluate(Hours(240, i => -30), 50, 80);
+            var strict = SkyCalibrationQualityCheck.Evaluate(Hours(240, i => -30), 20, 80);
+            TestContext.Progress.WriteLine(generous.Summary);
+            Assert.That(generous.Verdict, Is.EqualTo(CalibrationVerdict.Good), "a part-cloudy hour reading Cloudy is right, not a miss");
+            Assert.That(generous.TestedHours, Is.EqualTo(strict.TestedHours), "the same confident hours are scored whatever the imaging threshold");
+        }
+
+        [Test]
+        public void OnlyNightHoursAreScored() {
+            var quality = SkyCalibrationQualityCheck.Evaluate(Hours(240, i => 30), 20, 80);
+            TestContext.Progress.WriteLine(quality.Summary);
+            Assert.That(quality.Verdict, Is.EqualTo(CalibrationVerdict.NotEnoughData));
+            Assert.That(quality.TestedHours, Is.Zero);
+        }
+
         [Test]
         public void ShortHistory_SaysItCannotJudgeYet() {
             var quality = SkyCalibrationQualityCheck.Evaluate(History(40, trackingStrength: 1.0, noise: 2.0), 20, 80);

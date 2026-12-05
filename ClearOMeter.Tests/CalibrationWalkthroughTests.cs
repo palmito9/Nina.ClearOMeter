@@ -145,24 +145,26 @@ namespace ClearOMeter.Tests {
 
         [Test]
         public void TheManualPairIsUsedWhenNoCalibrationIsInPlay() {
-            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(null, true, -5, 0), Is.EqualTo((-5d, 0d)));
-            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-18, -6), false, -5, 0), Is.EqualTo((-5d, 0d)),
+            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(null, true, -5, 0, SkyContext.Unknown), Is.EqualTo((-5d, 0d)));
+            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-18, -6), false, -5, 0, SkyContext.Unknown), Is.EqualTo((-5d, 0d)),
                 "a calibration that is switched off changes nothing");
-            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(new SkyCalibrationResult { IsValid = false }, true, -5, 0),
+            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(new SkyCalibrationResult { IsValid = false }, true, -5, 0, SkyContext.Unknown),
                 Is.EqualTo((-5d, 0d)), "nor one that could not be fitted");
         }
 
         [Test]
         public void ACalibrationInUseSuppliesTheThresholdsInstead() {
-            var thresholds = ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-18, -6), true, -5, 0);
-            Assert.That(thresholds, Is.EqualTo((-18d, -6d)), "the fitted baselines, not the manual pair");
+            var thresholds = ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-18, -6), true, -5, 0, SkyContext.Unknown);
+            Assert.That(thresholds, Is.EqualTo((-18d + SkyCalibration.ClearExcess, -18d + SkyCalibration.MinOvercastExcess)),
+                "the limits the state is judged by, not the manual pair");
+            Assert.That(thresholds, Is.EqualTo(Fitted(-18, -6).Boundaries(SkyContext.Unknown)));
         }
 
         [Test]
         public void BaselinesThatDoNotSeparateFallBackToTheManualPair() {
             // A fit whose two baselines have crossed would colour everything one way; better the setting the user
             // can see and change.
-            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-6, -18), true, -5, 0), Is.EqualTo((-5d, 0d)));
+            Assert.That(ClearOMeterRuntime.DegreeThresholdsFor(Fitted(-6, -18), true, -5, 0, SkyContext.Unknown), Is.EqualTo((-5d, 0d)));
         }
     }
 }

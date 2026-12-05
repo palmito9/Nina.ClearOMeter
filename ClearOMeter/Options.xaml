@@ -139,7 +139,7 @@
                         Grid.ColumnSpan="2"
                         Margin="0,0,0,6"
                         FontStyle="Italic"
-                        Text="Hourly cloud cover and precipitation probability for the site above, fetched from Open-Meteo and refreshed every 15 minutes. These thresholds decide which hours count as clear or overcast, both for the Wait Until Clear Forecast instruction and for classifying the live cloud percentage."
+                        Text="Hourly cloud cover and precipitation probability for the site above, fetched from Open-Meteo and refreshed every 15 minutes. These thresholds decide which hours count as clear or overcast: for the Wait Until Clear Forecast instruction, for a weather device's own cloud cover, and for picking the hours the sky-temperature calibration learns from."
                         TextWrapping="Wrap" />
 
                     <Grid Grid.Row="1">
@@ -733,7 +733,7 @@
                         Grid.ColumnSpan="3"
                         Margin="0,0,0,6"
                         FontStyle="Italic"
-                        Text="What the weather station sees right now, and nothing else: this live state is what the Loop While conditions and Wait Until Clear test. For sky temperature, the reading is turned into a cloud percentage by a calibration learned against the forecast over time; the forecast itself has no say in the state. Calibration history is recorded whenever N.I.N.A. runs with the device connected, day and night, with or without a sequence; daytime hours count only at ambient temperatures the nights have seen."
+                        Text="What the weather station sees right now, and nothing else: this live state is what the Loop While conditions and Wait Until Clear test. For sky temperature, the reading is judged by how far it sits above what a clear sky reads in the air of the moment, a baseline learned against the forecast over time: up to 4.5° above it is clear, from 8° or half the way to an overcast sky, whichever is the larger, it is overcast, and a reading has to pass a limit by another 0.5° to change the state. The forecast itself has no say in the state. Calibration history is recorded whenever N.I.N.A. runs with the device connected, day and night, with or without a sequence; daytime hours are calibrated apart from the nights, with the other hours at a similar sun altitude."
                         TextWrapping="Wrap" />
 
                     <Grid Grid.Row="1">
@@ -884,13 +884,22 @@
                             ToolTip="Re-read the device and re-evaluate the sky state now." />
                         <TextBlock Margin="0,4,0,2" Text="Calibration" />
                         <TextBlock Text="{Binding MappingText}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding HistoryText}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding RecordingText}" TextWrapping="Wrap" />
+                        <TextBlock
+                            Text="{Binding HistoryText}"
+                            TextWrapping="Wrap"
+                            Visibility="{Binding DiagnosticsVisibility}" />
+                        <TextBlock
+                            Text="{Binding RecordingText}"
+                            TextWrapping="Wrap"
+                            Visibility="{Binding DiagnosticsVisibility}" />
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="Quality: " />
                             <TextBlock FontWeight="Bold" Text="{Binding QualityHeadline}" />
                         </StackPanel>
-                        <TextBlock Text="{Binding QualityDetail}" TextWrapping="Wrap" />
+                        <TextBlock
+                            Text="{Binding QualityDetail}"
+                            TextWrapping="Wrap"
+                            Visibility="{Binding DiagnosticsVisibility}" />
                         <StackPanel Margin="0,6,0,0" Orientation="Horizontal">
                             <Button
                                 Width="110"
@@ -917,23 +926,13 @@
                         <TextBlock
                             Margin="0,0,0,2"
                             Text="Every recorded hour"
-                            ToolTip="What the forecast said the cloud cover was, against what the sensor read. Green hours are the ones that teach the clear baseline, red the overcast one, grey the hours the model was unsure about and the fit ignores. The two dashed lines are the fitted baselines at the humidity being read now: the further apart those two clouds of points sit, the better the sensor can be calibrated." />
+                            ToolTip="What the forecast said the cloud cover was, on the metric chosen above, against what the sensor read. Green hours are clear on that metric, red overcast, grey in between. The fit learns from the same hours weighted the way the sensor sees cloud - low in full, mid at half, high at a tenth - so its two dashed levels do not move with the metric: the further apart those two clouds of points sit, the better the sensor can be calibrated." />
                         <oxy:PlotView
                             Width="300"
                             Height="220"
                             Background="Transparent"
                             Model="{Binding CalibrationPlotModel}"
-                            ToolTip="What the forecast said the cloud cover was, against what the sensor read. Green hours are the ones that teach the clear baseline, red the overcast one, grey the hours the model was unsure about and the fit ignores. The two dashed lines are the fitted baselines at the humidity being read now: the further apart those two clouds of points sit, the better the sensor can be calibrated." />
-                        <TextBlock
-                            Margin="0,8,0,2"
-                            Text="Above a clear sky"
-                            ToolTip="The same hours measured against what a clear sky reads in the air of that hour, so a clear hour sits on zero whatever the season, the sun or the state of the sensor. Zero is the clear baseline and the red line is where overcast hours land. Heights here depend on the calibration, unlike the panel above, but never on which cloud metric is selected." />
-                        <oxy:PlotView
-                            Width="300"
-                            Height="220"
-                            Background="Transparent"
-                            Model="{Binding ExcessPlotModel}"
-                            ToolTip="The same hours measured against what a clear sky reads in the air of that hour, so a clear hour sits on zero whatever the season, the sun or the state of the sensor. Zero is the clear baseline and the red line is where overcast hours land. Heights here depend on the calibration, unlike the panel above, but never on which cloud metric is selected." />
+                            ToolTip="What the forecast said the cloud cover was, on the metric chosen above, against what the sensor read. Green hours are clear on that metric, red overcast, grey in between. The fit learns from the same hours weighted the way the sensor sees cloud - low in full, mid at half, high at a tenth - so its two dashed levels do not move with the metric: the further apart those two clouds of points sit, the better the sensor can be calibrated." />
                     </StackPanel>
                 </Grid>
             </GroupBox>

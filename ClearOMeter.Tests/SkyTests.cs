@@ -46,9 +46,46 @@ namespace ClearOMeter.Tests {
         public void TheBlockLabelReadsTemperatureThenCoverThenState() {
             // Each part is dropped when there is nothing to say - a cloud-cover device reports no temperature - so
             // the state is the last word and never the only one without reason.
-            Assert.That(SkyStateService.SummariseLive(-11.4, 0, SkyState.Clear), Is.EqualTo("-11.4°C · 0% · Clear"));
-            Assert.That(SkyStateService.SummariseLive(double.NaN, 50, SkyState.Cloudy), Is.EqualTo("50% · Cloudy"));
-            Assert.That(SkyStateService.SummariseLive(double.NaN, double.NaN, SkyState.Unknown), Is.EqualTo("Unknown"));
+            Assert.That(SkyStateService.SummariseLive(-11.4, 0, double.NaN, SkyState.Clear), Is.EqualTo("-11.4°C · 0% · Clear"));
+            Assert.That(SkyStateService.SummariseLive(double.NaN, 50, double.NaN, SkyState.Cloudy), Is.EqualTo("50% · Cloudy"));
+            Assert.That(SkyStateService.SummariseLive(double.NaN, double.NaN, double.NaN, SkyState.Unknown), Is.EqualTo("Unknown"));
+        }
+
+        [Test]
+        public void ASkyTemperatureIsLabelledByHowFarItSitsAboveClear() {
+            Assert.That(SkyStateService.SummariseLive(-11.4, double.NaN, 1.24, SkyState.Clear), Is.EqualTo("-11.4°C · 1.2° above clear · Clear"));
+            Assert.That(SkyStateService.SummariseLive(-19.0, double.NaN, -1.26, SkyState.Clear), Is.EqualTo("-19.0°C · 1.3° below clear · Clear"));
+            Assert.That(SkyStateService.SummariseLive(-6.0, double.NaN, 9.0, SkyState.Overcast), Is.EqualTo("-6.0°C · 9.0° above clear · Overcast"));
+            Assert.That(SkyStateService.SummariseLive(-14.2, double.NaN, double.NaN, SkyState.Cloudy), Is.EqualTo("-14.2°C · Cloudy"),
+                "the manual pair has no clear baseline to measure from");
+        }
+
+        [TestCase(-20d, SkyState.Clear)]
+        [TestCase(-15.5d, SkyState.Clear)]
+        [TestCase(-15.4d, SkyState.Cloudy)]
+        [TestCase(-12.1d, SkyState.Cloudy)]
+        [TestCase(-12d, SkyState.Overcast)]
+        [TestCase(-3d, SkyState.Overcast)]
+        public void ASkyTemperatureIsClassifiedByItsTwoLimits(double sky, SkyState expected) {
+            Assert.That(SkyStateBlender.ClassifyTemperature(sky, -15.5, -12, SkyState.Unknown), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void ALimitHasToBeCrossedByTheHysteresisToChangeTheState() {
+            var h = SkyStateBlender.Hysteresis;
+            Assert.That(SkyStateBlender.ClassifyTemperature(-15.5 + h, -15.5, -12, SkyState.Clear), Is.EqualTo(SkyState.Clear), "clear holds up to the limit and the margin");
+            Assert.That(SkyStateBlender.ClassifyTemperature(-15.4 + h, -15.5, -12, SkyState.Clear), Is.EqualTo(SkyState.Cloudy));
+            Assert.That(SkyStateBlender.ClassifyTemperature(-15.5, -15.5, -12, SkyState.Cloudy), Is.EqualTo(SkyState.Cloudy), "and comes back only below the limit and the margin");
+            Assert.That(SkyStateBlender.ClassifyTemperature(-15.5 - h, -15.5, -12, SkyState.Cloudy), Is.EqualTo(SkyState.Clear));
+            Assert.That(SkyStateBlender.ClassifyTemperature(-12 - h, -15.5, -12, SkyState.Overcast), Is.EqualTo(SkyState.Overcast));
+            Assert.That(SkyStateBlender.ClassifyTemperature(-12, -15.5, -12, SkyState.Cloudy), Is.EqualTo(SkyState.Cloudy));
+            Assert.That(SkyStateBlender.ClassifyTemperature(-12 + h, -15.5, -12, SkyState.Cloudy), Is.EqualTo(SkyState.Overcast));
+        }
+
+        [Test]
+        public void NoReadingOrNoLimitsIsUnknown() {
+            Assert.That(SkyStateBlender.ClassifyTemperature(double.NaN, -15.5, -12, SkyState.Clear), Is.EqualTo(SkyState.Unknown));
+            Assert.That(SkyStateBlender.ClassifyTemperature(-20, double.NaN, double.NaN, SkyState.Clear), Is.EqualTo(SkyState.Unknown));
         }
 
         [Test]
@@ -120,6 +157,61 @@ namespace ClearOMeter.Tests {
             var result = SkyCalibration.Fit(Synthetic(30, ta => -10, ta => -9, 0, 5), AnchorClear, AnchorOvercast);
             Assert.That(result.IsValid, Is.False);
             Assert.That(result.Status, Does.Contain("Inconsistent"));
+        }
+
+        private static IEnumerable<SkyHistoryRecord> Recent(int clear, double clearSky, int overcast, double overcastSky) {
+            var start = Base.AddDays(60);
+            for (var i = 0; i < clear; i++) {
+                yield return new SkyHistoryRecord { HourStartUtc = start.AddHours(i), Ambient = 2, Humidity = double.NaN, Sky = clearSky, ModelCloudCover = 3, LabelResolved = true };
+            }
+            for (var i = 0; i < overcast; i++) {
+                yield return new SkyHistoryRecord { HourStartUtc = start.AddHours(clear + i), Ambient = 2, Humidity = double.NaN, Sky = overcastSky, ModelCloudCover = 97, LabelResolved = true };
+            }
+        }
+
+        [Test]
+        public void Fit_AHandfulOfRecentHoursDoesNotOutweighTheRecordBehindThem() {
+            var records = Synthetic(30, ta => -25, ta => -5, 0, 20).Concat(Recent(7, -18, 6, -17)).ToList();
+            var fit = SkyCalibration.Fit(records, AnchorClear, AnchorOvercast);
+
+            Assert.That(fit.IsValid, Is.True, fit.Status);
+            Assert.That(fit.ClearSamples, Is.EqualTo(37), "the older hours are fitted along with the recent ones");
+            Assert.That(fit.ClearBaseline(), Is.EqualTo(-25).Within(1e-6));
+            Assert.That(fit.OvercastBaseline(), Is.EqualTo(-5).Within(1e-6));
+        }
+
+        [Test]
+        public void Fit_ARecentWindowWithEnoughHoursIsStillPreferred() {
+            var records = Synthetic(30, ta => -25, ta => -5, 0, 20).Concat(Recent(20, -20, 20, -2)).ToList();
+            var fit = SkyCalibration.Fit(records, AnchorClear, AnchorOvercast);
+
+            Assert.That(fit.IsValid, Is.True, fit.Status);
+            Assert.That(fit.ClearSamples, Is.EqualTo(20), "only the last 45 days");
+            Assert.That(fit.ClearBaseline(), Is.EqualTo(-20).Within(1e-6));
+            Assert.That(fit.OvercastBaseline(), Is.EqualTo(-2).Within(1e-6));
+        }
+
+        [Test]
+        public void ClearEndsAFixedDistanceAboveTheClearBaseline() {
+            var fit = SkyCalibration.Fit(Synthetic(30, ta => -25, ta => -5, 0, 20), AnchorClear, AnchorOvercast);
+            var (clearTo, overcastFrom) = fit.Boundaries(SkyContext.Unknown);
+            Assert.That(clearTo, Is.EqualTo(-25d + SkyCalibration.ClearExcess).Within(1e-6));
+            Assert.That(overcastFrom, Is.EqualTo(-15d).Within(1e-6), "half of a 20 degree gap");
+
+            var narrow = SkyCalibration.Fit(Synthetic(30, ta => -25, ta => -15, 0, 20), AnchorClear, AnchorOvercast);
+            Assert.That(narrow.Boundaries(SkyContext.Unknown).OvercastFrom, Is.EqualTo(-25d + SkyCalibration.MinOvercastExcess).Within(1e-6),
+                "never closer to clear than the minimum");
+
+            var thin = SkyCalibration.Fit(Synthetic(4, ta => -25, ta => -5, 0, 20), AnchorClear, AnchorOvercast);
+            Assert.That(double.IsNaN(thin.Boundaries(SkyContext.Unknown).ClearTo), Is.True, "no fit, no limits");
+        }
+
+        [Test]
+        public void TheManualPairIsUsedAsTypedInDegrees() {
+            Assert.That(new ManualSkyMapping(-20, -5).Boundaries(SkyContext.Unknown), Is.EqualTo((-20d, -5d)));
+            var crossed = new ManualSkyMapping(-5, -20).Boundaries(SkyContext.Unknown);
+            Assert.That(double.IsNaN(crossed.ClearTo) && double.IsNaN(crossed.OvercastFrom), Is.True, "a pair the wrong way round decides nothing");
+            Assert.That(new ManualSkyMapping(-20, -5).Excess(-10, SkyContext.Unknown), Is.NaN);
         }
 
         [Test]
@@ -194,9 +286,9 @@ namespace ClearOMeter.Tests {
             Assert.That(used.Select(r => r.ModelCloudCover), Is.All.EqualTo(0), "and the metric is applied to each");
         }
 
-        // Changing what an anchor is, or which cloud number it is judged on, refits on the spot: pressing the button
-        // to see the effect of a threshold is what made it look as though nothing had happened.
-        [TestCase("CloudMetric", true)]
+        // Changing what an anchor is refits on the spot: pressing the button to see the effect of a threshold is what
+        // made it look as though nothing had happened.
+        [TestCase("CloudMetric", false)]
         [TestCase("MaxCloudCoverPercent", true)]
         [TestCase("OvercastCloudCoverPercent", true)]
         [TestCase("NotifyIntervalSeconds", false)]

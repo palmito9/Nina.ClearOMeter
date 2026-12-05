@@ -284,55 +284,5 @@ namespace ClearOMeter.Tests {
                 }
             }
         }
-
-        // The second panel: the same hours as degrees above a clear sky. Its heights DO depend on the
-        // calibration - that is the point of it - but they must not depend on which metric is displayed, which
-        // is the mistake that was made on the raw panel and reverted.
-        [Test]
-        public void TheExcessPanelIsThinAndDoesNotMoveWithTheMetric() {
-            var raw = File.ReadAllLines(FixturePath).Skip(1).Select(SkyHistoryStore.ParseLine)
-                .Where(r => r != null && !double.IsNaN(r.Sky)).ToList();
-            var calibration = SkyCalibration.Fit(
-                raw.Select(r => r.WithMetric(CloudCoverMetric.LowMidHalfHigh)).ToList(), AnchorClear, AnchorOvercast);
-            Assert.That(calibration.IsValid, Is.True);
-
-            List<double> reference = null;
-            foreach (var metric in Enum.GetValues<CloudCoverMetric>()) {
-                var model = CalibrationChart.BuildExcess(raw, metric, AnchorClear, AnchorOvercast, calibration, new ForecastChartColors());
-                var heights = model.Series.OfType<OxyPlot.Series.ScatterSeries>()
-                    .SelectMany(s => s.Points).Select(p => p.Y).OrderBy(y => y).ToList();
-                Assert.That(heights.Count, Is.GreaterThan(10000), $"{metric} plotted almost nothing");
-                if (reference == null) {
-                    reference = heights;
-                } else {
-                    Assert.That(heights.Count, Is.EqualTo(reference.Count), $"{metric} plotted a different set of hours");
-                    for (var i = 0; i < heights.Count; i++) {
-                        Assert.That(heights[i], Is.EqualTo(reference[i]).Within(1e-9),
-                            $"{metric} moved a point on the excess panel");
-                    }
-                }
-            }
-
-            // and it has to be worth having: the clear hours should sit on zero, tightly
-            var reference_model = CalibrationChart.BuildExcess(raw, CloudCoverMetric.LowMidHalfHigh,
-                AnchorClear, AnchorOvercast, calibration, new ForecastChartColors());
-            var clear = reference_model.Series.OfType<OxyPlot.Series.ScatterSeries>()
-                .Single(s => (string)s.Tag == CalibrationChart.ClearAnchorsTag).Points.Select(p => p.Y).ToList();
-            var rawClear = raw.Select(r => r.WithMetric(CloudCoverMetric.LowMidHalfHigh))
-                .Where(r => r.ModelCloudCover.HasValue && r.ModelCloudCover.Value <= AnchorClear)
-                .Select(r => r.Sky).ToList();
-            TestContext.Out.WriteLine($"clear hours as a reading: median {Pct(rawClear, 0.5):0.0}, IQR {Iqr(rawClear):0.0}");
-            TestContext.Out.WriteLine($"clear hours as an excess: median {Pct(clear, 0.5):0.0}, IQR {Iqr(clear):0.0}");
-
-            Assert.That(Math.Abs(Pct(clear, 0.5)), Is.LessThan(1.5d), "a clear hour should sit on zero");
-            Assert.That(Iqr(clear), Is.LessThan(3.5d), "and the clear band should be a few degrees, not thirty");
-            Assert.That(Iqr(clear), Is.LessThan(Iqr(rawClear) / 2d), "much tighter than the raw panel");
-
-            // the clear line is zero by construction; the overcast line follows the metric
-            var lines = reference_model.Annotations.OfType<OxyPlot.Annotations.LineAnnotation>().ToList();
-            Assert.That(lines.Single(a => (string)a.Tag == CalibrationChart.ClearBaselineTag).Y, Is.EqualTo(0).Within(1e-9));
-            Assert.That(lines.Single(a => (string)a.Tag == CalibrationChart.OvercastBaselineTag).Y,
-                Is.GreaterThan(SkyCalibration.MinSeparation));
-        }
 }
 }

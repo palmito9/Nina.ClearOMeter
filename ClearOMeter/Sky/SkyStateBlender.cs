@@ -5,7 +5,8 @@ using System.Globalization;
 
 namespace NINA.Plugin.ClearOMeter.Sky {
 
-    // Turns a live cloud percentage into a state. The only judgement the plugin makes about the sky it can see.
+    // Turns a live reading into a state: a cloud percentage against the two percentages, a sky temperature against
+    // its two limits in degrees. The only judgement the plugin makes about the sky it can see.
     public static class SkyStateBlender {
 
         public static SkyState Classify(double percent, double clearMax, double overcastMin) {
@@ -19,6 +20,28 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 return SkyState.Clear;
             }
             return SkyState.Cloudy;
+        }
+
+        public const double Hysteresis = 0.5d;
+
+        public static SkyState ClassifyTemperature(double sky, double clearTo, double overcastFrom, SkyState current) {
+            if (double.IsNaN(sky) || double.IsNaN(clearTo) || double.IsNaN(overcastFrom)) {
+                return SkyState.Unknown;
+            }
+            var overcastEdge = current switch {
+                SkyState.Overcast => overcastFrom - Hysteresis,
+                SkyState.Unknown => overcastFrom,
+                _ => overcastFrom + Hysteresis
+            };
+            var clearEdge = current switch {
+                SkyState.Clear => clearTo + Hysteresis,
+                SkyState.Unknown => clearTo,
+                _ => clearTo - Hysteresis
+            };
+            if (sky >= overcastEdge) {
+                return SkyState.Overcast;
+            }
+            return sky <= clearEdge ? SkyState.Clear : SkyState.Cloudy;
         }
     }
 

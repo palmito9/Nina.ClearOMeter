@@ -83,6 +83,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 .Tag("host_name", hostName)
                 .Field("state", evaluation.State.ToString())
                 .Field("percent", evaluation.LivePercent)
+                .Field("excess", evaluation.LiveExcess)
                 .Field("sky_temp", evaluation.SkyTemperature)
                 .Field("ambient", evaluation.Ambient)
                 .Field("humidity", evaluation.Humidity)
