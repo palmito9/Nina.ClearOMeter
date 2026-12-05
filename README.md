@@ -40,8 +40,11 @@ with no internet — except that calibration needs the forecast to label its rea
 
 ## Installing
 
-This is version `0.1.0.0` and is not yet published to N.I.N.A.'s plugin list, so install it by
-hand or [build it from source](#building-from-source):
+Install it from N.I.N.A.'s plugin list: under **Plugins**, pick Clear-O-Meter from the available
+plugins, install it and restart N.I.N.A.
+
+To install by hand instead, from a [release](https://github.com/palmito9/Nina.ClearOMeter/releases)
+or your own [build](#building-from-source):
 
 1. Close N.I.N.A.
 2. Copy `NINA.Plugin.ClearOMeter.dll` (and its `.pdb`, if you want line numbers in logs) into
@@ -84,19 +87,15 @@ failing closed and leaving the forecast permanently "not clear".
 
 Your weather device, connected in N.I.N.A.'s equipment tab, reads the sky. Choose to judge on its
 **sky temperature** or on its own **cloud cover**. The live state is only ever **Clear**,
-**Cloudy**, **Overcast** or **Unknown**, and by default it comes from the device alone: the
-forecast never overrides what the sky is doing. There is an opt-in setting if you want the
-forecast to have a say; it is off by default, because the sensor measures your sky while the model
-forecasts a grid cell.
+**Cloudy**, **Overcast** or **Unknown**, and it comes from the device alone: the forecast never
+overrides what the sky is doing, because the sensor measures your sky while the model forecasts a
+grid cell.
 
-Two details keep the state honest:
-
-- **Agreement count** (default 3). A change between two known states is only published after it
-  has been seen on that many consecutive evaluations, so a sensor sitting near a threshold does
-  not flap between Clear and Cloudy. Losing the reading, and getting it back, are published
-  immediately in both directions — a loop must end without delay when the data goes away.
-- **A borderline margin** of 10% around each threshold, so a reading that only just decided a
-  verdict is reported as the near thing it was rather than as a confident call.
+An **agreement count** (default 3) keeps the state honest. A change between two known states is
+only published after it has been seen on that many consecutive evaluations, so a sensor sitting
+near a threshold does not flap between Clear and Cloudy. Losing the reading, and getting it back,
+are published immediately in both directions — a loop must end without delay when the data goes
+away.
 
 ### Calibration
 
@@ -194,7 +193,7 @@ annotation, and **Export history** sends every recorded hour and the current cal
 
 | Measurement | One point per | Tags | Fields |
 |---|---|---|---|
-| `clearometer_forecast` | Forecast hour, at its start | `profile_name`, `model` | `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `precip`, `effective`, `state`, `metric`, `fetched` |
+| `clearometer_forecast` | Forecast hour, at its start | `profile_name`, `host_name`, `model` | `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `precip`, `effective`, `state`, `metric`, `fetched` |
 | `clearometer_sky` | Live-sky evaluation: every 60 s by default, and at once on a change | `profile_name`, `host_name` | `state`, `percent` (device cloud cover), `excess` (degrees above a clear sky, when calibrated), `sky_temp`, `ambient`, `humidity`, `forecast_state`, `source`, `issue` |
 | `clearometer_hour` | Recorded hour, at its start | `profile_name`, `host_name` | `sky_temp`, `ambient`, `humidity`, `samples`, `sun_altitude`, `night`, `model`, `cloud`, `cloud_low`, `cloud_mid`, `cloud_high`, `model_cloud`, `labelled` |
 | `clearometer_calibration` | Change in the fit | `profile_name`, `host_name` | `valid`, `status`, `clear_samples`, `overcast_samples`, `clear_baseline`, `overcast_baseline`, `night_clear`, `night_overcast`, `night_excess` and the same for `twilight`, `low_sun` and `high_sun`, `verdict`, `accuracy`, `tested_hours`, `separation`, `separation_to_noise`, `clear_spread`, `overcast_spread` |
@@ -247,7 +246,7 @@ discards the calibration history and nothing else.
 ## Building from source
 
 ```bash
-git clone https://git.elveteek.ch/astro/clear-o-meter.git
+git clone https://github.com/palmito9/Nina.ClearOMeter.git
 ```
 
 ```bash
@@ -261,8 +260,9 @@ binds to the assemblies already in its folder.
 A post-build step copies the built DLL straight into
 `%LOCALAPPDATA%\NINA\Plugins\3.0.0\Clear-O-Meter\`, so a build deploys the plugin. If N.I.N.A. is
 running it holds a lock on the deployed DLL and the copy fails with a build **warning** —
-deliberately a warning and not silence, so you notice you are still running the old plugin. Pass
-`-p:PostBuildEvent=` to skip the deployment entirely.
+deliberately a warning and not silence, so you notice you are still running the old plugin. To
+build without deploying, point the copy somewhere else with `-p:LOCALAPPDATA=<folder>`; the step
+is an MSBuild target, so `-p:PostBuildEvent=` does not turn it off.
 
 ### Tests
 
@@ -270,7 +270,7 @@ deliberately a warning and not silence, so you notice you are still running the 
 dotnet test ClearOMeter.sln -c Release
 ```
 
-325 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
+333 NUnit tests over the calibration fit and its quality check, forecast parsing and evaluation,
 the charts, the reports, the Discord and InfluxDB output and every sequencer instruction. Several
 fixtures run against recorded sky history in `ClearOMeter.Tests/Data/`, including a four-month and
 a multi-year set, so the calibration is judged against real readings rather than only synthetic
