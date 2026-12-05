@@ -9,13 +9,13 @@ using System.Runtime.Versioning;
 
 [assembly: Guid("8d08d44b-c4fe-4b51-a2c1-acb1f5c3944a")]
 
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
 
 [assembly: AssemblyTitle("Clear-O-Meter")]
 [assembly: AssemblyDescription("Starts, holds and stops imaging on the state of the sky: waits for a clear cloud forecast, then images for as long as your weather station sees a clear sky.")]
 
-[assembly: AssemblyCompany(" Carl Björk (Elveteek Sàrl)")]
+[assembly: AssemblyCompany("Carl Björk (Elveteek Sàrl)")]
 [assembly: AssemblyProduct("ClearOMeter")]
 [assembly: AssemblyCopyright("Copyright © 2026 Elveteek Sàrl - Carl Björk")]
 
@@ -29,11 +29,7 @@ using System.Runtime.Versioning;
 
 [assembly: AssemblyMetadata("Tags", "Sequencer,Weather,Forecast,Clouds,Safety,Condition")]
 
-//[assembly: AssemblyMetadata("FeaturedImageURL", "https://github.com/palmito9/Nina.ClearOMeter/blob/main/images/ClearOMeter.png?raw=true")]
-// Embedded until the repository is public. N.I.N.A. hands this string straight to an Image source, so a pack URI
-// works for the installed plugin; the online plugin list resolves it without the assembly loaded, so switch to the
-// GitHub URL above before publishing a manifest.
-[assembly: AssemblyMetadata("FeaturedImageURL", "pack://application:,,,/NINA.Plugin.ClearOMeter;component/images/ClearOMeter.png")]
+[assembly: AssemblyMetadata("FeaturedImageURL", "https://github.com/palmito9/Nina.ClearOMeter/blob/main/images/ClearOMeter.png?raw=true")]
 [assembly: AssemblyMetadata("ScreenshotURL", "")]
 [assembly: AssemblyMetadata("AltScreenshotURL", "")]
 [assembly: AssemblyMetadata("LongDescription", @"Clear-O-Meter answers two questions for your sequence: **will it be clear tonight**, and **is it clear right now**.

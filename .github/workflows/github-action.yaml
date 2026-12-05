@@ -41,6 +41,11 @@ jobs:
           dotnet restore
           dotnet build "${{ env.PLUGIN_SLN_NAME }}.sln" -c Release -p:PostBuildEvent= -p:Version=${{ github.ref_name }}
 
+      - name: Check version against tag
+        run: |
+          $v = (Get-Item "bin/Release/net8.0-windows8.0/${{ env.PLUGIN_DLL_NAME }}.dll").VersionInfo.FileVersion
+          if ($v -ne "${{ github.ref_name }}") { throw "AssemblyFileVersion $v does not match tag ${{ github.ref_name }}" }
+
 
       # Add all necessary files that the plugin needs to the packages folder - basically all items that are normally in your post build event on your local builds
       - name: Prepare package
