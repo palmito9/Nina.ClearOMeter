@@ -119,7 +119,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 .ToLine(startUtc);
         }
 
-        public static IReadOnlyList<string> Forecast(ForecastSnapshot snapshot, ForecastThresholds thresholds, string profileName, long? fetchedMs) {
+        public static IReadOnlyList<string> Forecast(ForecastSnapshot snapshot, ForecastThresholds thresholds, string profileName, string hostName, long? fetchedMs) {
             var lines = new List<string>(snapshot.Hours.Count);
             foreach (var hour in snapshot.Hours) {
                 if (!hour.HasCloud && !hour.HasLayers) {
@@ -127,6 +127,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 }
                 var point = new LinePoint(ForecastMeasurement)
                     .Tag("profile_name", profileName)
+                    .Tag("host_name", hostName)
                     .Tag("model", snapshot.ModelId)
                     .Field("cloud", hour.CloudCover)
                     .Field("cloud_low", hour.CloudCoverLow)

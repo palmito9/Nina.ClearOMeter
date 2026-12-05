@@ -35,7 +35,7 @@ namespace ClearOMeter.Tests {
         }
 
         private static readonly SkyCalibrationQuality Quality = new SkyCalibrationQuality {
-            Verdict = CalibrationVerdict.Good, TestedHours = 40, CorrectHours = 36, ClearSpread = 1.5, OvercastSpread = 2.5,
+            Verdict = CalibrationVerdict.Good, TestedHours = 40, CorrectHours = 36, Accuracy = 0.9, ClearSpread = 1.5, OvercastSpread = 2.5,
             Separation = 17.5, SeparationToNoise = 5.8, Headline = "Good", Detail = "36 of 40 hours"
         };
 
@@ -106,6 +106,16 @@ namespace ClearOMeter.Tests {
         public void Calibration_CarriesTheFitAndItsCheck() {
             Assert.That(InfluxPoints.Calibration(Calibration(), Quality, "Home", "OBS", At), Is.EqualTo(
                 "clearometer_calibration,host_name=OBS,profile_name=Home valid=true,status=\"Calibrated\",clear_samples=40i,overcast_samples=25i,clear_baseline=-21.5,overcast_baseline=-4,night_clear=-22,night_overcast=-4.5,night_excess=17.5,verdict=\"Good\",accuracy=0.9,tested_hours=40i,separation=17.5,separation_to_noise=5.8,clear_spread=1.5,overcast_spread=2.5 1796072400000"));
+        }
+
+        [Test]
+        public void Calibration_BeforeTheCheckScoresLeavesAccuracyOut() {
+            var unscored = new SkyCalibrationQuality {
+                Verdict = CalibrationVerdict.NotEnoughData, TestedHours = 6, Headline = "Not enough history to check yet", Detail = "6/10 recent confident night hours"
+            };
+            var line = InfluxPoints.Calibration(Calibration(), unscored, "Home", "OBS", At);
+            Assert.That(line, Does.EndWith("verdict=\"NotEnoughData\",tested_hours=6i 1796072400000"));
+            Assert.That(line, Does.Not.Contain("accuracy="));
         }
 
         [Test]
@@ -214,16 +224,16 @@ namespace ClearOMeter.Tests {
 
         [Test]
         public void Forecast_WritesEveryHourWithDataAtItsStart() {
-            var lines = InfluxPoints.Forecast(Snapshot(At), Thresholds, "Home", LineProtocol.UnixMilliseconds(At));
+            var lines = InfluxPoints.Forecast(Snapshot(At), Thresholds, "Home", "OBS", LineProtocol.UnixMilliseconds(At));
             Assert.That(lines, Is.EqualTo(new[] {
-                "clearometer_forecast,model=meteoswiss_icon_seamless,profile_name=Home cloud=10,cloud_low=5,cloud_mid=0,cloud_high=40,precip=20,effective=10,state=\"Clear\",metric=\"ModelTotal\",fetched=1796072400000i 1796072400000",
-                "clearometer_forecast,model=meteoswiss_icon_seamless,profile_name=Home cloud=90,effective=90,state=\"Unknown\",metric=\"ModelTotal\",fetched=1796072400000i 1796079600000"
+                "clearometer_forecast,host_name=OBS,model=meteoswiss_icon_seamless,profile_name=Home cloud=10,cloud_low=5,cloud_mid=0,cloud_high=40,precip=20,effective=10,state=\"Clear\",metric=\"ModelTotal\",fetched=1796072400000i 1796072400000",
+                "clearometer_forecast,host_name=OBS,model=meteoswiss_icon_seamless,profile_name=Home cloud=90,effective=90,state=\"Unknown\",metric=\"ModelTotal\",fetched=1796072400000i 1796079600000"
             }));
         }
 
         [Test]
         public void Forecast_WithoutAFetchTimeLeavesTheFieldOut() {
-            var lines = InfluxPoints.Forecast(Snapshot(At), Thresholds, "Home", null);
+            var lines = InfluxPoints.Forecast(Snapshot(At), Thresholds, "Home", "OBS", null);
             Assert.That(lines, Has.Count.EqualTo(2));
             Assert.That(lines, Has.None.Contain("fetched="));
         }
@@ -231,11 +241,11 @@ namespace ClearOMeter.Tests {
         [Test]
         public void Export_WritesOnlyWhenTheForecastChanged() {
             var export = new ForecastExport();
-            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Has.Count.EqualTo(2), "first forecast");
-            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Is.Empty, "same forecast again");
-            Assert.That(export.Next(Snapshot(At.AddMinutes(15)), Thresholds, "Home", Target), Is.Empty, "refetched, unchanged");
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target), Has.Count.EqualTo(2), "first forecast");
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target), Is.Empty, "same forecast again");
+            Assert.That(export.Next(Snapshot(At.AddMinutes(15)), Thresholds, "Home", "OBS", Target), Is.Empty, "refetched, unchanged");
 
-            var changed = export.Next(Snapshot(At.AddMinutes(30), firstCloud: 60), Thresholds, "Home", Target);
+            var changed = export.Next(Snapshot(At.AddMinutes(30), firstCloud: 60), Thresholds, "Home", "OBS", Target);
             Assert.That(changed, Has.Count.EqualTo(2), "every hour is rewritten, so they all share the new fetch time");
             Assert.That(changed, Has.All.Contain("fetched=1796074200000i"));
         }
@@ -243,28 +253,28 @@ namespace ClearOMeter.Tests {
         [Test]
         public void Export_WritesAgainForNewSettingsOrANewTarget() {
             var export = new ForecastExport();
-            export.Next(Snapshot(At), Thresholds, "Home", Target);
+            export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target);
             var combined = new ForecastThresholds(20, 20, 80, usePrecipitationProbability: true, metric: CloudCoverMetric.CombinedLayers);
-            Assert.That(export.Next(Snapshot(At), combined, "Home", Target), Has.Count.EqualTo(2), "another metric");
-            Assert.That(export.Next(Snapshot(At), combined, "Home", Target + "&other"), Has.Count.EqualTo(2), "another bucket");
+            Assert.That(export.Next(Snapshot(At), combined, "Home", "OBS", Target), Has.Count.EqualTo(2), "another metric");
+            Assert.That(export.Next(Snapshot(At), combined, "Home", "OBS", Target + "&other"), Has.Count.EqualTo(2), "another bucket");
         }
 
         [Test]
         public void Export_WritesAnUnwrittenForecastAgain() {
             var export = new ForecastExport();
-            var lines = export.Next(Snapshot(At), Thresholds, "Home", Target);
+            var lines = export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target);
 
             export.Forget(new[] { "clearometer_sky,host_name=OBS state=\"Clear\" 1796072400000" });
-            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Is.Empty, "something else was not written");
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target), Is.Empty, "something else was not written");
 
             export.Forget(lines);
-            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", Target), Is.EqualTo(lines));
+            Assert.That(export.Next(Snapshot(At), Thresholds, "Home", "OBS", Target), Is.EqualTo(lines));
         }
 
         [Test]
         public void Export_IgnoresAFailedFetch() {
             var failed = ForecastSnapshot.Failure(At, "meteoswiss_icon_seamless", 46.95, 7.45, "offline");
-            Assert.That(new ForecastExport().Next(failed, Thresholds, "Home", Target), Is.Empty);
+            Assert.That(new ForecastExport().Next(failed, Thresholds, "Home", "OBS", Target), Is.Empty);
         }
     }
 

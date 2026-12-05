@@ -95,6 +95,7 @@ namespace ClearOMeter.Tests {
             TestContext.Progress.WriteLine(quality.Summary);
             Assert.That(quality.Verdict, Is.EqualTo(CalibrationVerdict.NotEnoughData));
             Assert.That(quality.Headline, Does.Contain("Not enough history"));
+            Assert.That(quality.Accuracy, Is.NaN, "no accuracy until the check scores");
         }
     }
 }

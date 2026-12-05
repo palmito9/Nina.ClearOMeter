@@ -110,7 +110,7 @@ namespace NINA.Plugin.ClearOMeter.Influx {
                 }
                 var model = ForecastModels.Resolve(snapshot.ModelId, settings.Site);
                 var thresholds = ClearOMeterRuntime.ThresholdsFor(settings, model);
-                writer.Enqueue(forecastExport.Next(snapshot, thresholds, settings.ProfileName, target.WriteUrl));
+                writer.Enqueue(forecastExport.Next(snapshot, thresholds, settings.ProfileName, Environment.MachineName, target.WriteUrl));
             } catch (Exception ex) {
                 Logger.Error("Clear-O-Meter: preparing the forecast for InfluxDB failed", ex);
             }

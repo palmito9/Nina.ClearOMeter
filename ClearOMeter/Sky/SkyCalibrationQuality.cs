@@ -17,7 +17,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
         public CalibrationVerdict Verdict { get; init; }
         public int TestedHours { get; init; }
         public int CorrectHours { get; init; }
-        public double Accuracy => TestedHours == 0 ? double.NaN : (double)CorrectHours / TestedHours;
+        public double Accuracy { get; init; } = double.NaN;
         public double ClearSpread { get; init; } = double.NaN;
         public double OvercastSpread { get; init; } = double.NaN;
         public double Separation { get; init; } = double.NaN;
@@ -157,6 +157,7 @@ namespace NINA.Plugin.ClearOMeter.Sky {
                 Verdict = verdict,
                 TestedHours = tested,
                 CorrectHours = correct,
+                Accuracy = accuracy,
                 ClearSpread = clearSpread,
                 OvercastSpread = overcastSpread,
                 Separation = separation,

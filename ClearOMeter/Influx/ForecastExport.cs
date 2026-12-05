@@ -9,18 +9,18 @@ namespace NINA.Plugin.ClearOMeter.Influx {
         private readonly object gate = new object();
         private string lastSignature;
 
-        public IReadOnlyList<string> Next(ForecastSnapshot snapshot, ForecastThresholds thresholds, string profileName, string target) {
+        public IReadOnlyList<string> Next(ForecastSnapshot snapshot, ForecastThresholds thresholds, string profileName, string hostName, string target) {
             if (snapshot == null || !snapshot.IsValid) {
                 return Array.Empty<string>();
             }
-            var signature = target + "\n" + string.Join("\n", InfluxPoints.Forecast(snapshot, thresholds, profileName, null));
+            var signature = target + "\n" + string.Join("\n", InfluxPoints.Forecast(snapshot, thresholds, profileName, hostName, null));
             lock (gate) {
                 if (signature == lastSignature) {
                     return Array.Empty<string>();
                 }
                 lastSignature = signature;
             }
-            return InfluxPoints.Forecast(snapshot, thresholds, profileName, LineProtocol.UnixMilliseconds(snapshot.FetchedUtc));
+            return InfluxPoints.Forecast(snapshot, thresholds, profileName, hostName, LineProtocol.UnixMilliseconds(snapshot.FetchedUtc));
         }
 
         public void Forget(IReadOnlyList<string> unwritten) {
